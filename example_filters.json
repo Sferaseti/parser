@@ -1,0 +1,158 @@
+{
+  "description": "Примеры различных конфигураций фильтров для TED Parser",
+
+  "example_1_it_germany": {
+    "name": "IT тендеры в Германии",
+    "filters": {
+      "query": {
+        "value": ""
+      },
+      "fields": {
+        "value": "ND,PD,CONTENT,TY,OJ,AA,CY,PC,TD,OC,NC,PR,RC"
+      },
+      "keywords": {
+        "value": ["software", "IT", "development"]
+      },
+      "exclude_keywords": {
+        "value": ["military", "defense"]
+      },
+      "countries": {
+        "value": ["DE"]
+      },
+      "cpv_codes": {
+        "value": ["48000000", "72000000"]
+      },
+      "min_value": {
+        "value": 50000
+      },
+      "max_value": {
+        "value": null
+      }
+    }
+  },
+
+  "example_2_construction_europe": {
+    "name": "Строительные тендеры в Европе",
+    "filters": {
+      "query": {
+        "value": "PD>=[20240101]"
+      },
+      "fields": {
+        "value": "ND,PD,CONTENT,TY,OJ,AA,CY,PC,TD,OC,NC,PR,RC"
+      },
+      "keywords": {
+        "value": ["construction", "building"]
+      },
+      "exclude_keywords": {
+        "value": []
+      },
+      "countries": {
+        "value": ["DE", "FR", "IT", "ES", "PL"]
+      },
+      "cpv_codes": {
+        "value": ["45000000"]
+      },
+      "min_value": {
+        "value": 100000
+      },
+      "max_value": {
+        "value": 5000000
+      }
+    }
+  },
+
+  "example_3_consulting_services": {
+    "name": "Консалтинговые услуги (вся Европа)",
+    "filters": {
+      "query": {
+        "value": ""
+      },
+      "fields": {
+        "value": "ND,PD,CONTENT,TY,OJ,AA,CY,PC,TD,OC,NC,PR,RC"
+      },
+      "keywords": {
+        "value": ["consulting", "advisory"]
+      },
+      "exclude_keywords": {
+        "value": []
+      },
+      "countries": {
+        "value": []
+      },
+      "cpv_codes": {
+        "value": ["71000000", "79000000"]
+      },
+      "min_value": {
+        "value": 25000
+      },
+      "max_value": {
+        "value": null
+      }
+    }
+  },
+
+  "example_4_medical_equipment": {
+    "name": "Медицинское оборудование",
+    "filters": {
+      "query": {
+        "value": ""
+      },
+      "fields": {
+        "value": "ND,PD,CONTENT,TY,OJ,AA,CY,PC,TD,OC,NC,PR,RC"
+      },
+      "keywords": {
+        "value": ["medical", "healthcare"]
+      },
+      "exclude_keywords": {
+        "value": []
+      },
+      "countries": {
+        "value": ["DE", "NL", "BE"]
+      },
+      "cpv_codes": {
+        "value": ["33000000"]
+      },
+      "min_value": {
+        "value": 10000
+      },
+      "max_value": {
+        "value": 1000000
+      }
+    }
+  },
+
+  "cpv_codes_reference": {
+    "45000000": "Строительные работы",
+    "48000000": "Программное обеспечение",
+    "50000000": "Услуги по ремонту и обслуживанию",
+    "71000000": "Архитектурные, инженерные и планировочные услуги",
+    "72000000": "IT услуги: консалтинг, разработка ПО, интернет и поддержка",
+    "79000000": "Бизнес услуги: юридические, маркетинг, консалтинг, управление",
+    "33000000": "Медицинское оборудование, фармацевтика и средства личной гигиены",
+    "30000000": "Офисное и вычислительное оборудование",
+    "80000000": "Образовательные и тренинговые услуги"
+  },
+
+  "country_codes_reference": {
+    "DE": "Германия",
+    "FR": "Франция",
+    "IT": "Италия",
+    "ES": "Испания",
+    "PL": "Польша",
+    "NL": "Нидерланды",
+    "BE": "Бельгия",
+    "AT": "Австрия",
+    "SE": "Швеция",
+    "DK": "Дания",
+    "FI": "Финляндия",
+    "NO": "Норвегия",
+    "CH": "Швейцария",
+    "UK": "Великобритания",
+    "IE": "Ирландия",
+    "PT": "Португалия",
+    "GR": "Греция",
+    "CZ": "Чехия",
+    "RO": "Румыния",
+    "BG": "Болгария"
+  }
+}

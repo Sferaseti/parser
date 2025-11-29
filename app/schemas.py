@@ -1,0 +1,89 @@
+"""
+Pydantic schemas for API validation
+"""
+
+from pydantic import BaseModel, EmailStr, Field
+from typing import List, Optional
+from datetime import datetime
+
+
+class UserCreate(BaseModel):
+    email: EmailStr
+    username: str = Field(..., min_length=3, max_length=50)
+    password: str = Field(..., min_length=6)
+
+
+class UserLogin(BaseModel):
+    username: str
+    password: str
+
+
+class UserResponse(BaseModel):
+    id: int
+    email: str
+    username: str
+    is_active: bool
+    created_at: datetime
+
+    class Config:
+        from_attributes = True
+
+
+class Token(BaseModel):
+    access_token: str
+    token_type: str
+
+
+class SubscriptionCreate(BaseModel):
+    name: str = Field(..., min_length=1, max_length=100)
+    countries: List[str] = Field(default_factory=list)
+    cpv_codes: List[str] = Field(default_factory=list)
+    keywords: List[str] = Field(default_factory=list)
+    exclude_keywords: List[str] = Field(default_factory=list)
+    min_value: Optional[int] = None
+    max_value: Optional[int] = None
+    notify_email: bool = True
+    notify_telegram: bool = False
+    telegram_chat_id: Optional[str] = None
+
+
+class SubscriptionUpdate(BaseModel):
+    name: Optional[str] = None
+    countries: Optional[List[str]] = None
+    cpv_codes: Optional[List[str]] = None
+    keywords: Optional[List[str]] = None
+    exclude_keywords: Optional[List[str]] = None
+    min_value: Optional[int] = None
+    max_value: Optional[int] = None
+    is_active: Optional[bool] = None
+    notify_email: Optional[bool] = None
+    notify_telegram: Optional[bool] = None
+    telegram_chat_id: Optional[str] = None
+
+
+class SubscriptionResponse(BaseModel):
+    id: int
+    user_id: int
+    name: str
+    is_active: bool
+    created_at: datetime
+    countries: List[str]
+    cpv_codes: List[str]
+    keywords: List[str]
+    exclude_keywords: List[str]
+    min_value: Optional[int]
+    max_value: Optional[int]
+    notify_email: bool
+    notify_telegram: bool
+    telegram_chat_id: Optional[str]
+
+    class Config:
+        from_attributes = True
+
+
+class TenderResponse(BaseModel):
+    notice_id: str
+    publication_date: str
+    title: Optional[str]
+    buyer_name: Optional[str]
+    link: str
