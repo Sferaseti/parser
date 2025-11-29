@@ -11,18 +11,31 @@
 - **API Документация**: https://ted-tender-monitor.fly.dev/docs
 - **Health Check**: https://ted-tender-monitor.fly.dev/health
 
-## 🔑 Тестовый аккаунт
+## 🔑 Доступы к аккаунтам
 
-Для создания аккаунта используйте форму регистрации на главной странице:
+### 👑 ADMIN АККАУНТ
+```
+Email:    admin@ted-monitor.com
+Username: admin
+Password: Admin123!
+Company:  TED Monitor Administration
+```
 
+### 👤 DEMO ПОЛЬЗОВАТЕЛЬ
+```
+Email:    user@example.com
+Username: demo_user
+Password: User123!
+Company:  Demo Company Ltd
+```
+
+### Вход в систему
 1. Откройте https://ted-tender-monitor.fly.dev/
-2. Прокрутите до секции "Register"
-3. Заполните форму:
-   - **Email**: ваш email
-   - **Password**: минимум 8 символов
-   - **Company Name**: название вашей компании
+2. Прокрутите до секции "Login"
+3. Введите username и password
+4. Нажмите "Login"
 
-После регистрации вы получите доступ ко всем функциям:
+### Функции после входа:
 - Поиск тендеров по 27 странам ЕС
 - Создание подписок с фильтрами
 - Email уведомления о новых тендерах
