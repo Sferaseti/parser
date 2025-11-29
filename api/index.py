@@ -16,5 +16,18 @@ os.environ['VERCEL'] = '1'
 # Import FastAPI app
 from app.main import app
 
-# Export app for Vercel - Vercel's @vercel/python automatically detects and uses this
-__all__ = ['app']
+# Simple ASGI to WSGI adapter for Vercel
+from typing import Any, Dict
+
+async def asgi_app(scope: Dict[str, Any], receive, send):
+    """ASGI application wrapper"""
+    await app(scope, receive, send)
+
+# Vercel requires a handler function or WSGI app
+# For ASGI apps like FastAPI, we need an adapter
+try:
+    from mangum import Mangum
+    handler = Mangum(app, lifespan="off")
+except ImportError:
+    # Fallback if mangum not available
+    handler = asgi_app
