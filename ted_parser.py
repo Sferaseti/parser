@@ -79,13 +79,14 @@ class TEDParser:
             else:
                 query_parts.append(country_queries[0])
 
-        # CPV коды (нужно уточнить правильное поле - возможно cpv-code)
+        # CPV коды (используем classification-cpv согласно TED API документации)
         if filters['cpv_codes']['value']:
-            cpv_queries = [f"cpv={c}" for c in filters['cpv_codes']['value']]
-            if len(cpv_queries) > 1:
-                query_parts.append(f"({' OR '.join(cpv_queries)})")
+            # Используем IN оператор для множественных CPV кодов (рекомендовано TED API)
+            if len(filters['cpv_codes']['value']) > 1:
+                cpv_list = ' '.join(filters['cpv_codes']['value'])
+                query_parts.append(f"classification-cpv IN ({cpv_list})")
             else:
-                query_parts.append(cpv_queries[0])
+                query_parts.append(f"classification-cpv={filters['cpv_codes']['value'][0]}")
 
         # Объединяем все части через AND
         query = ' AND '.join(query_parts) if query_parts else ""
