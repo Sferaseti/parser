@@ -8,6 +8,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from fastapi.middleware.cors import CORSMiddleware
 from contextlib import asynccontextmanager
+from pathlib import Path
 import logging
 import os
 
@@ -44,9 +45,14 @@ def monitor_tenders_job():
         db.close()
 
 
+# Global scheduler reference
+scheduler = None
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """Startup and shutdown events"""
+    global scheduler
+
     # Startup
     logger.info("Starting TED Tender Monitor SaaS...")
     logger.info(f"Environment: {'Vercel Serverless' if IS_VERCEL else 'Local/Traditional Server'}")
@@ -102,9 +108,19 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Static files and templates
-app.mount("/static", StaticFiles(directory="app/static"), name="static")
-templates = Jinja2Templates(directory="app/templates")
+# Static files and templates - use absolute paths for Vercel compatibility
+BASE_DIR = Path(__file__).resolve().parent
+
+static_dir = BASE_DIR / "static"
+templates_dir = BASE_DIR / "templates"
+
+# Only mount static files if directory exists
+if static_dir.exists():
+    app.mount("/static", StaticFiles(directory=str(static_dir)), name="static")
+else:
+    logger.warning(f"Static directory not found: {static_dir}")
+
+templates = Jinja2Templates(directory=str(templates_dir))
 
 # Include API routers
 app.include_router(auth.router)
@@ -123,7 +139,8 @@ async def health_check():
     """Health check endpoint"""
     return {
         "status": "healthy",
-        "scheduler_running": scheduler.running
+        "environment": "vercel" if IS_VERCEL else "local",
+        "scheduler_running": scheduler.running if scheduler else False
     }
 
 
