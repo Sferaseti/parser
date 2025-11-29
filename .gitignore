@@ -50,3 +50,5 @@ Thumbs.db
 # Project specific
 tenders.db
 ted_parser.log
+.vercel
+.env*.local

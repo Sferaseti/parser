@@ -7,14 +7,12 @@ from fastapi import FastAPI, Request
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from fastapi.middleware.cors import CORSMiddleware
-from apscheduler.schedulers.background import BackgroundScheduler
-from apscheduler.triggers.interval import IntervalTrigger
 from contextlib import asynccontextmanager
 import logging
+import os
 
 from .database import init_db, SessionLocal
 from .api import auth, subscriptions, search
-from .services.tender_monitor import TenderMonitorService
 
 # Logging
 logging.basicConfig(
@@ -23,13 +21,18 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
-# Global scheduler
-scheduler = BackgroundScheduler()
+# Check if running on Vercel
+IS_VERCEL = os.getenv('VERCEL') == '1'
 
 
 def monitor_tenders_job():
-    """Background job to monitor tenders"""
+    """Background job to monitor tenders - only for non-serverless environments"""
+    if IS_VERCEL:
+        logger.warning("Background jobs not supported in serverless environment")
+        return
+
     logger.info("Running tender monitoring job...")
+    from .services.tender_monitor import TenderMonitorService
 
     db = SessionLocal()
     try:
@@ -46,26 +49,39 @@ async def lifespan(app: FastAPI):
     """Startup and shutdown events"""
     # Startup
     logger.info("Starting TED Tender Monitor SaaS...")
+    logger.info(f"Environment: {'Vercel Serverless' if IS_VERCEL else 'Local/Traditional Server'}")
 
     # Initialize database
     init_db()
     logger.info("Database initialized")
 
-    # Start background scheduler
-    scheduler.add_job(
-        monitor_tenders_job,
-        trigger=IntervalTrigger(hours=1),  # Run every hour
-        id='tender_monitor',
-        name='Monitor tenders for all subscriptions',
-        replace_existing=True
-    )
-    scheduler.start()
-    logger.info("Background scheduler started (checking every hour)")
+    # Background scheduler only works in non-serverless environments
+    if not IS_VERCEL:
+        try:
+            from apscheduler.schedulers.background import BackgroundScheduler
+            from apscheduler.triggers.interval import IntervalTrigger
 
-    yield
+            scheduler = BackgroundScheduler()
+            scheduler.add_job(
+                monitor_tenders_job,
+                trigger=IntervalTrigger(hours=1),
+                id='tender_monitor',
+                name='Monitor tenders for all subscriptions',
+                replace_existing=True
+            )
+            scheduler.start()
+            logger.info("Background scheduler started (checking every hour)")
 
-    # Shutdown
-    scheduler.shutdown()
+            yield
+
+            scheduler.shutdown()
+        except Exception as e:
+            logger.warning(f"Background scheduler not available: {e}")
+            yield
+    else:
+        logger.info("Serverless mode: Background jobs disabled. Use Vercel Cron Jobs instead.")
+        yield
+
     logger.info("Application shutdown")
 
 
