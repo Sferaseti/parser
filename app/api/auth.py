@@ -41,7 +41,9 @@ def register(user: UserCreate, db: Session = Depends(get_db)):
     db_user = User(
         email=user.email,
         username=user.username,
-        hashed_password=get_password_hash(user.password)
+        hashed_password=get_password_hash(user.password),
+        company_name=user.company_name,
+        is_admin=False  # Regular users cannot self-register as admin
     )
     db.add(db_user)
     db.commit()
