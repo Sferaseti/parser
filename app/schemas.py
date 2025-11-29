@@ -11,6 +11,7 @@ class UserCreate(BaseModel):
     email: EmailStr
     username: str = Field(..., min_length=3, max_length=50)
     password: str = Field(..., min_length=6)
+    company_name: Optional[str] = None
 
 
 class UserLogin(BaseModel):
@@ -23,6 +24,8 @@ class UserResponse(BaseModel):
     email: str
     username: str
     is_active: bool
+    is_admin: bool
+    company_name: Optional[str]
     created_at: datetime
 
     class Config:

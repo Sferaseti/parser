@@ -1,98 +1,128 @@
 #!/usr/bin/env python3
 """
-Create initial admin and user accounts using API
+Script to create admin and regular users for TED Tender Monitor
 """
 
-import requests
-import json
+import sys
+from pathlib import Path
+
+# Add project root to path
+sys.path.insert(0, str(Path(__file__).parent))
+
+from app.database import SessionLocal, engine, init_db
+from app.models import User, Base
+from app.auth import get_password_hash
+from datetime import datetime
 
 
-def create_users():
-    """Create admin and test user accounts via API"""
+def create_user(db, email: str, username: str, password: str, company_name: str = None, is_admin: bool = False):
+    """Create a new user"""
 
-    base_url = "http://localhost:8001"
+    # Check if user already exists
+    existing_user = db.query(User).filter(
+        (User.email == email) | (User.username == username)
+    ).first()
 
-    # Users to create
-    users = [
-        {
-            "email": "admin@ted-monitor.com",
-            "username": "admin",
-            "password": "admin123",
-            "role": "Admin"
-        },
-        {
-            "email": "user@ted-monitor.com",
-            "username": "testuser",
-            "password": "user123",
-            "role": "User"
-        }
-    ]
+    if existing_user:
+        print(f"❌ User already exists: {username} ({email})")
+        return None
 
-    print("=" * 60)
-    print("CREATING USER ACCOUNTS")
-    print("=" * 60)
+    # Hash password
+    hashed_password = get_password_hash(password)
+
+    # Create user
+    user = User(
+        email=email,
+        username=username,
+        hashed_password=hashed_password,
+        company_name=company_name,
+        is_admin=is_admin,
+        is_active=True,
+        created_at=datetime.utcnow()
+    )
+
+    db.add(user)
+    db.commit()
+    db.refresh(user)
+
+    role = "👑 Admin" if is_admin else "👤 User"
+    print(f"✅ {role} created: {username} ({email})")
+    return user
+
+
+def main():
+    """Main function"""
+    print("=" * 70)
+    print("  TED Tender Monitor - Create Users")
+    print("=" * 70)
     print()
 
-    for user_data in users:
-        try:
-            # Register user
-            response = requests.post(
-                f"{base_url}/api/auth/register",
-                json={
-                    "email": user_data["email"],
-                    "username": user_data["username"],
-                    "password": user_data["password"]
-                },
-                timeout=10
-            )
+    # Initialize database
+    print("📊 Initializing database...")
+    init_db()
+    print("✅ Database initialized")
+    print()
 
-            if response.status_code in [200, 201]:
-                print(f"✅ {user_data['role']} account created successfully!")
-                print(f"   Email: {user_data['email']}")
-                print(f"   Username: {user_data['username']}")
-                print(f"   Password: {user_data['password']}")
-                print()
-            elif response.status_code == 400:
-                error = response.json()
-                if "already registered" in error.get("detail", "").lower():
-                    print(f"ℹ️  {user_data['role']} account already exists")
-                    print(f"   Username: {user_data['username']}")
-                    print(f"   Password: {user_data['password']}")
-                    print()
-                else:
-                    print(f"❌ Error creating {user_data['role']}: {error.get('detail', 'Unknown error')}")
-                    print()
-            else:
-                print(f"❌ Error creating {user_data['role']}: HTTP {response.status_code}")
-                print()
+    # Create database session
+    db = SessionLocal()
 
-        except requests.exceptions.ConnectionError:
-            print(f"❌ Cannot connect to server at {base_url}")
-            print("   Make sure the SaaS platform is running!")
+    try:
+        # Create admin user
+        print("Creating admin user...")
+        admin = create_user(
+            db=db,
+            email="admin@ted-monitor.com",
+            username="admin",
+            password="Admin123!",
+            company_name="TED Monitor Administration",
+            is_admin=True
+        )
+
+        print()
+
+        # Create regular user
+        print("Creating regular user...")
+        user = create_user(
+            db=db,
+            email="user@example.com",
+            username="demo_user",
+            password="User123!",
+            company_name="Demo Company Ltd",
+            is_admin=False
+        )
+
+        print()
+        print("=" * 70)
+        print("  👥 Users Created Successfully!")
+        print("=" * 70)
+        print()
+
+        if admin:
+            print("👑 ADMIN CREDENTIALS:")
+            print(f"   Email:    admin@ted-monitor.com")
+            print(f"   Username: admin")
+            print(f"   Password: Admin123!")
             print()
-            return
-        except Exception as e:
-            print(f"❌ Error creating {user_data['role']}: {e}")
+
+        if user:
+            print("👤 USER CREDENTIALS:")
+            print(f"   Email:    user@example.com")
+            print(f"   Username: demo_user")
+            print(f"   Password: User123!")
             print()
 
-    print("=" * 60)
-    print("LOGIN CREDENTIALS")
-    print("=" * 60)
-    print()
-    print("🔐 Admin Account:")
-    print("   URL: http://localhost:8001")
-    print("   Username: admin")
-    print("   Password: admin123")
-    print("   Email: admin@ted-monitor.com")
-    print()
-    print("👤 Test User Account:")
-    print("   URL: http://localhost:8001")
-    print("   Username: testuser")
-    print("   Password: user123")
-    print("   Email: user@ted-monitor.com")
-    print()
-    print("=" * 60)
+        print("🌐 Login at: https://ted-tender-monitor.fly.dev/")
+        print("📚 API Docs: https://ted-tender-monitor.fly.dev/docs")
+        print()
+        print("=" * 70)
+
+    except Exception as e:
+        print(f"❌ Error: {e}")
+        db.rollback()
+        raise
+    finally:
+        db.close()
 
 
 if __name__ == "__main__":
-    create_users()
+    main()
