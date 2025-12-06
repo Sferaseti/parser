@@ -16,9 +16,22 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 // Auth Functions
-function showTab(tab) {
+function showTab(tab, event) {
     document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
-    event.target.classList.add('active');
+
+    // If called from event, use event.target; otherwise find the button manually
+    if (event && event.target) {
+        event.target.classList.add('active');
+    } else {
+        // Find and activate the correct tab button
+        const tabButtons = document.querySelectorAll('.tab-btn');
+        tabButtons.forEach(btn => {
+            if ((tab === 'login' && btn.textContent.includes('Вход')) ||
+                (tab === 'register' && btn.textContent.includes('Регистрация'))) {
+                btn.classList.add('active');
+            }
+        });
+    }
 
     document.getElementById('login-form').style.display = tab === 'login' ? 'block' : 'none';
     document.getElementById('register-form').style.display = tab === 'register' ? 'block' : 'none';
@@ -37,8 +50,27 @@ async function register() {
         });
 
         if (response.ok) {
-            alert('Registration successful! Please login.');
+            // Clear registration form
+            document.getElementById('register-email').value = '';
+            document.getElementById('register-username').value = '';
+            document.getElementById('register-password').value = '';
+            document.getElementById('register-error').textContent = '';
+
+            // Pre-fill login form with username
+            document.getElementById('login-username').value = username;
+
+            // Switch to login tab
             showTab('login');
+
+            // Show success message in login form
+            const loginForm = document.getElementById('login-form');
+            const successMsg = document.createElement('div');
+            successMsg.style.cssText = 'background: #d4edda; color: #155724; padding: 10px; border-radius: 5px; margin-bottom: 15px; border: 1px solid #c3e6cb;';
+            successMsg.innerHTML = '✅ Регистрация успешна! Теперь войдите в систему.';
+            loginForm.insertBefore(successMsg, loginForm.firstChild);
+
+            // Remove success message after 5 seconds
+            setTimeout(() => successMsg.remove(), 5000);
         } else {
             const error = await response.json();
             document.getElementById('register-error').textContent = error.detail;
@@ -176,6 +208,20 @@ function renderSubscriptions(subscriptions) {
                     <div class="filter-item">
                         <span class="filter-label">Keywords:</span>
                         <span class="filter-value">${sub.keywords.join(', ')}</span>
+                    </div>
+                ` : ''}
+                ${sub.exclude_keywords && sub.exclude_keywords.length > 0 ? `
+                    <div class="filter-item">
+                        <span class="filter-label">Exclude Keywords:</span>
+                        <span class="filter-value">${sub.exclude_keywords.join(', ')}</span>
+                    </div>
+                ` : ''}
+                ${sub.date_from || sub.date_to ? `
+                    <div class="filter-item">
+                        <span class="filter-label">Date Range:</span>
+                        <span class="filter-value">
+                            ${sub.date_from || 'Any'} - ${sub.date_to || 'Any'}
+                        </span>
                     </div>
                 ` : ''}
                 ${sub.min_value || sub.max_value ? `
@@ -375,6 +421,62 @@ async function searchTenders(event) {
         if (!max_value) max_value = parseInt(range[1]);
     }
 
+    // Get date range
+    let date_from = document.getElementById('search-date-from').value || null;
+    let date_to = document.getElementById('search-date-to').value || null;
+
+    // Check if any date range checkbox is selected
+    const dateRanges = getCheckedValues('date-range');
+    if (dateRanges.length > 0 && !date_from) {
+        const today = new Date();
+        const range = dateRanges[0];
+
+        if (range === 'today') {
+            date_from = today.toISOString().split('T')[0];
+            date_to = today.toISOString().split('T')[0];
+        } else if (range === 'week') {
+            const weekAgo = new Date(today);
+            weekAgo.setDate(today.getDate() - 7);
+            date_from = weekAgo.toISOString().split('T')[0];
+        } else if (range === 'month') {
+            const monthAgo = new Date(today);
+            monthAgo.setDate(today.getDate() - 30);
+            date_from = monthAgo.toISOString().split('T')[0];
+        } else if (range === 'quarter') {
+            const quarterAgo = new Date(today);
+            quarterAgo.setDate(today.getDate() - 90);
+            date_from = quarterAgo.toISOString().split('T')[0];
+        }
+    }
+
+    // Get deadline range
+    let deadline_from = document.getElementById('search-deadline-from').value || null;
+    let deadline_to = document.getElementById('search-deadline-to').value || null;
+
+    // Check if any deadline range checkbox is selected
+    const deadlineRanges = getCheckedValues('deadline-range');
+    if (deadlineRanges.length > 0 && !deadline_from) {
+        const today = new Date();
+        const range = deadlineRanges[0];
+
+        if (range === 'week') {
+            deadline_from = today.toISOString().split('T')[0];
+            const weekLater = new Date(today);
+            weekLater.setDate(today.getDate() + 7);
+            deadline_to = weekLater.toISOString().split('T')[0];
+        } else if (range === 'month') {
+            deadline_from = today.toISOString().split('T')[0];
+            const monthLater = new Date(today);
+            monthLater.setDate(today.getDate() + 30);
+            deadline_to = monthLater.toISOString().split('T')[0];
+        } else if (range === 'quarter') {
+            deadline_from = today.toISOString().split('T')[0];
+            const quarterLater = new Date(today);
+            quarterLater.setDate(today.getDate() + 90);
+            deadline_to = quarterLater.toISOString().split('T')[0];
+        }
+    }
+
     const data = {
         countries: countries,
         cpv_codes: cpv_codes,
@@ -382,6 +484,10 @@ async function searchTenders(event) {
         exclude_keywords: exclude_keywords,
         min_value: min_value,
         max_value: max_value,
+        date_from: date_from,
+        date_to: date_to,
+        deadline_from: deadline_from,
+        deadline_to: deadline_to,
         limit: 20
     };
 
@@ -398,17 +504,127 @@ async function searchTenders(event) {
         if (response.ok) {
             const result = await response.json();
 
-            // Show loading message
-            resultsContainer.innerHTML = '<p>📝 Перевод результатов на русский язык...</p>';
+            // Apply deadline filter on client side
+            if (data.deadline_from || data.deadline_to) {
+                result.results = result.results.filter(tender => {
+                    const deadline = tender.deadline;
+                    if (!deadline || deadline === 'N/A') return false;
 
-            // Translate results
-            await translateAndRenderResults(result);
+                    // Parse deadline date (format might be ISO or other)
+                    const deadlineDate = new Date(deadline);
+
+                    if (data.deadline_from) {
+                        const fromDate = new Date(data.deadline_from);
+                        if (deadlineDate < fromDate) return false;
+                    }
+
+                    if (data.deadline_to) {
+                        const toDate = new Date(data.deadline_to);
+                        if (deadlineDate > toDate) return false;
+                    }
+
+                    return true;
+                });
+                result.total = result.results.length;
+                result.message = `Found ${result.results.length} tenders matching your criteria`;
+            }
+
+            // Render results directly (titles are already multilingual from API)
+            renderSearchResults(result);
         } else {
             const error = await response.json();
             resultsContainer.innerHTML = `<p class="error">Ошибка поиска: ${error.detail}</p>`;
         }
     } catch (error) {
         resultsContainer.innerHTML = '<p class="error">Ошибка поиска. Попробуйте еще раз.</p>';
+    }
+}
+
+async function saveAsSubscription() {
+    // Prompt user for subscription name
+    const subscriptionName = prompt('Enter a name for this subscription:');
+
+    if (!subscriptionName || subscriptionName.trim() === '') {
+        alert('Subscription name is required');
+        return;
+    }
+
+    // Collect current filter values from the search form
+    const countries = getCheckedValues('country');
+    const cpv_codes = getCheckedValues('cpv');
+    const keywords = parseCommaList(document.getElementById('search-keywords').value);
+    const exclude_keywords = parseCommaList(document.getElementById('search-exclude-keywords').value);
+
+    let min_value = parseInt(document.getElementById('search-min-value').value) || null;
+    let max_value = parseInt(document.getElementById('search-max-value').value) || null;
+
+    // Check if any value range checkbox is selected
+    const valueRanges = getCheckedValues('value-range');
+    if (valueRanges.length > 0) {
+        const range = valueRanges[0].split('-');
+        if (!min_value) min_value = parseInt(range[0]);
+        if (!max_value) max_value = parseInt(range[1]);
+    }
+
+    let date_from = document.getElementById('search-date-from').value || null;
+    let date_to = document.getElementById('search-date-to').value || null;
+
+    // Prepare subscription data
+    const data = {
+        name: subscriptionName.trim(),
+        countries: countries,
+        cpv_codes: cpv_codes,
+        keywords: keywords,
+        exclude_keywords: exclude_keywords,
+        min_value: min_value,
+        max_value: max_value,
+        date_from: date_from,
+        date_to: date_to,
+        notify_email: true,  // Default to email notifications
+        notify_telegram: false,
+        telegram_chat_id: null
+    };
+
+    console.log('Creating subscription with data:', data);
+
+    try {
+        // Call POST /api/subscriptions with the filter data
+        const response = await fetch('/api/subscriptions/', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${authToken}`
+            },
+            body: JSON.stringify(data)
+        });
+
+        if (response.ok) {
+            // Show success message
+            alert('Подписка успешно создана!');
+            // Refresh subscriptions list
+            await loadSubscriptions();
+        } else {
+            // Clone response to read body twice if needed
+            const clone = response.clone();
+            let errorMessage = `Ошибка ${response.status}: `;
+            try {
+                const error = await response.json();
+                errorMessage += error.detail || JSON.stringify(error);
+            } catch (e) {
+                try {
+                    errorMessage += await clone.text();
+                } catch (e2) {
+                    errorMessage += 'Не удалось прочитать ответ сервера';
+                }
+            }
+            // Show error message
+            alert(errorMessage);
+            console.error('Subscription error:', errorMessage);
+        }
+    } catch (error) {
+        // Show error message
+        alert('Ошибка сети при создании подписки: ' + error.message);
+        console.error('Network error:', error);
     }
 }
 
@@ -452,6 +668,86 @@ async function translateAndRenderResults(result) {
     renderSearchResults(result);
 }
 
+// Helper function to get language names
+function getLangName(code) {
+    const langMap = {
+        'RUS': 'Русский',
+        'ENG': 'English',
+        'DEU': 'Deutsch',
+        'FRA': 'Français',
+        'SPA': 'Español',
+        'ITA': 'Italiano',
+        'POL': 'Polski',
+        'NLD': 'Nederlands',
+        'POR': 'Português',
+        'SWE': 'Svenska',
+        'DAN': 'Dansk',
+        'FIN': 'Suomi',
+        'CES': 'Čeština',
+        'HUN': 'Magyar',
+        'RON': 'Română',
+        'BUL': 'Български',
+        'ELL': 'Ελληνικά',
+        'HRV': 'Hrvatski',
+        'SLK': 'Slovenčina',
+        'SLV': 'Slovenščina',
+        'EST': 'Eesti',
+        'LAV': 'Latviešu',
+        'LIT': 'Lietuvių',
+        'MLT': 'Malti',
+        'GLE': 'Gaeilge'
+    };
+    return langMap[code] || code;
+}
+
+function getCountryName(code) {
+    const countryMap = {
+        'AUT': 'Австрия',
+        'BEL': 'Бельгия',
+        'BGR': 'Болгария',
+        'HRV': 'Хорватия',
+        'CYP': 'Кипр',
+        'CZE': 'Чехия',
+        'DNK': 'Дания',
+        'EST': 'Эстония',
+        'FIN': 'Финляндия',
+        'FRA': 'Франция',
+        'DEU': 'Германия',
+        'GRC': 'Греция',
+        'HUN': 'Венгрия',
+        'IRL': 'Ирландия',
+        'ITA': 'Италия',
+        'LVA': 'Латвия',
+        'LTU': 'Литва',
+        'LUX': 'Люксембург',
+        'MLT': 'Мальта',
+        'NLD': 'Нидерланды',
+        'POL': 'Польша',
+        'PRT': 'Португалия',
+        'ROU': 'Румыния',
+        'SVK': 'Словакия',
+        'SVN': 'Словения',
+        'ESP': 'Испания',
+        'SWE': 'Швеция',
+        'GBR': 'Великобритания',
+        'NOR': 'Норвегия',
+        'ISL': 'Исландия',
+        'LIE': 'Лихтенштейн',
+        'CHE': 'Швейцария'
+    };
+    return countryMap[code] || code;
+}
+
+function formatBudget(value, currency) {
+    // Форматирование числа с разделителями тысяч
+    const formatted = new Intl.NumberFormat('ru-RU', {
+        minimumFractionDigits: 0,
+        maximumFractionDigits: 2
+    }).format(value);
+
+    return `${formatted} ${currency}`;
+}
+
 function renderSearchResults(result) {
     const container = document.getElementById('search-results');
 
@@ -465,34 +761,37 @@ function renderSearchResults(result) {
         <div class="tender-results">
             ${result.results.map(tender => `
                 <div class="tender-card">
-                    <h4>${tender.title_ru || tender.title}</h4>
-                    ${tender.title_ru && tender.title !== tender.title_ru ? `
-                        <p style="margin: 5px 0; color: #888; font-size: 0.9em; font-style: italic;">Оригинал: ${tender.title}</p>
-                    ` : ''}
-
-                    ${tender.description && tender.description !== tender.title ? `
-                        <div style="margin: 15px 0; padding: 15px; background: #f8f9fa; border-left: 4px solid #667eea; border-radius: 4px;">
-                            <strong style="color: #667eea;">Описание тендера:</strong>
-                            <p style="margin: 8px 0 0 0; color: #333; line-height: 1.6;">${tender.description_ru || tender.description}</p>
-                            ${tender.description_ru && tender.description !== tender.description_ru ? `
-                                <details style="margin-top: 10px;">
-                                    <summary style="cursor: pointer; color: #888; font-size: 0.85em;">Показать оригинал</summary>
-                                    <p style="margin: 5px 0; color: #888; font-size: 0.9em; font-style: italic;">${tender.description}</p>
-                                </details>
-                            ` : ''}
-                        </div>
-                    ` : ''}
+                    <h4>${tender.title || 'No title'}</h4>
 
                     <div class="tender-details">
                         <div class="tender-detail-item">
                             <span class="detail-label">ID извещения:</span>
-                            <span class="detail-value">${tender.notice_id}</span>
+                            <span class="detail-value"><strong>${tender.notice_id}</strong></span>
                         </div>
 
-                        ${tender.contract_nature ? `
+                        ${tender.form_type && tender.form_type !== 'N/A' ? `
                             <div class="tender-detail-item">
-                                <span class="detail-label">Тип контракта:</span>
-                                <span class="detail-value">${tender.contract_nature_ru || tender.contract_nature}</span>
+                                <span class="detail-label">Тип:</span>
+                                <span class="detail-value">${tender.form_type === 'competition' ? '📢 Конкурс' : tender.form_type === 'result' ? '✅ Результат' : tender.form_type}</span>
+                            </div>
+                        ` : ''}
+
+                        <div class="tender-detail-item">
+                            <span class="detail-label">Дата публикации:</span>
+                            <span class="detail-value"><strong style="color: #667eea;">${tender.publication_date || 'Не указана'}</strong></span>
+                        </div>
+
+                        ${tender.deadline ? `
+                            <div class="tender-detail-item">
+                                <span class="detail-label">⏰ Дедлайн подачи:</span>
+                                <span class="detail-value"><strong style="color: #e74c3c;">${tender.deadline}</strong></span>
+                            </div>
+                        ` : ''}
+
+                        ${tender.estimated_value && tender.currency ? `
+                            <div class="tender-detail-item">
+                                <span class="detail-label">💰 Бюджет:</span>
+                                <span class="detail-value"><strong style="color: #27ae60;">${formatBudget(tender.estimated_value, tender.currency)}</strong></span>
                             </div>
                         ` : ''}
 
@@ -501,94 +800,62 @@ function renderSearchResults(result) {
 
                             <div class="tender-detail-item">
                                 <span class="detail-label">Название:</span>
-                                <span class="detail-value">${tender.buyer_name_ru || tender.buyer_name || 'Не указано'}</span>
+                                <span class="detail-value">${tender.buyer_name || 'Не указано'}</span>
                             </div>
 
-                            ${tender.buyer_city && tender.buyer_city !== 'N/A' ? `
+                            ${tender.buyer_country ? `
                                 <div class="tender-detail-item">
-                                    <span class="detail-label">Город:</span>
-                                    <span class="detail-value">${tender.buyer_city}</span>
+                                    <span class="detail-label">Страна заказчика:</span>
+                                    <span class="detail-value">🌍 ${getCountryName(tender.buyer_country)}</span>
                                 </div>
                             ` : ''}
 
-                            ${tender.buyer_contact_person ? `
+                            ${tender.performance_country && tender.performance_country !== tender.buyer_country ? `
                                 <div class="tender-detail-item">
-                                    <span class="detail-label">Контактное лицо:</span>
-                                    <span class="detail-value">${tender.buyer_contact_person}</span>
-                                </div>
-                            ` : ''}
-
-                            ${tender.buyer_email ? `
-                                <div class="tender-detail-item">
-                                    <span class="detail-label">Email:</span>
-                                    <span class="detail-value"><a href="mailto:${tender.buyer_email}" style="color: #667eea;">${tender.buyer_email}</a></span>
-                                </div>
-                            ` : ''}
-
-                            ${tender.buyer_phone ? `
-                                <div class="tender-detail-item">
-                                    <span class="detail-label">Телефон:</span>
-                                    <span class="detail-value"><a href="tel:${tender.buyer_phone}" style="color: #667eea;">${tender.buyer_phone}</a></span>
-                                </div>
-                            ` : ''}
-
-                            ${tender.buyer_website ? `
-                                <div class="tender-detail-item">
-                                    <span class="detail-label">Веб-сайт:</span>
-                                    <span class="detail-value"><a href="${tender.buyer_website}" target="_blank" style="color: #667eea;">${tender.buyer_website}</a></span>
+                                    <span class="detail-label">Страна выполнения:</span>
+                                    <span class="detail-value">📍 ${getCountryName(tender.performance_country)}</span>
                                 </div>
                             ` : ''}
                         </div>
 
-                        ${tender.country ? `
-                            <div class="tender-detail-item">
-                                <span class="detail-label">Место исполнения:</span>
-                                <span class="detail-value">${tender.country}</span>
+                        ${tender.description ? `
+                            <div style="margin-top: 15px; padding-top: 15px; border-top: 2px solid #e0e0e0;">
+                                <h5 style="margin: 0 0 10px 0; color: #667eea;">📝 Описание</h5>
+                                <div style="font-size: 0.9em; color: #555; line-height: 1.5;">
+                                    ${tender.description}
+                                </div>
                             </div>
                         ` : ''}
 
-                        <div class="tender-detail-item">
-                            <span class="detail-label">Дата публикации:</span>
-                            <span class="detail-value">${tender.publication_date || 'Не указана'}</span>
+                        <div style="margin-top: 10px; padding: 10px; background: #f8f9fa; border-radius: 4px; font-size: 0.9em; color: #666;">
+                            💡 <strong>Полная информация:</strong> Нажмите "Открыть на TED" или "Скачать PDF" для просмотра всех деталей тендера (CPV коды, полная стоимость, все требования, критерии оценки и т.д.)
                         </div>
-
-                        ${tender.deadline ? `
-                            <div class="tender-detail-item">
-                                <span class="detail-label">Срок подачи:</span>
-                                <span class="detail-value" style="font-weight: 600; color: #e74c3c;">${tender.deadline}</span>
-                            </div>
-                        ` : ''}
-
-                        ${tender.value ? `
-                            <div class="tender-detail-item">
-                                <span class="detail-label">Ориентировочная стоимость:</span>
-                                <span class="detail-value" style="font-weight: 600; color: #2ecc71; font-size: 1.1em;">${tender.currency} ${tender.value.toLocaleString()}</span>
-                            </div>
-                        ` : ''}
-
-                        ${tender.cpv_codes && tender.cpv_codes.length > 0 ? `
-                            <div class="tender-detail-item">
-                                <span class="detail-label">Коды CPV:</span>
-                                <span class="detail-value">${tender.cpv_codes.join(', ')}</span>
-                            </div>
-                        ` : ''}
-
-                        ${tender.documents && tender.documents.length > 0 ? `
-                            <div class="tender-detail-item">
-                                <span class="detail-label">Документы:</span>
-                                <span class="detail-value">${tender.documents.length} документ(ов) доступно</span>
-                            </div>
-                        ` : ''}
                     </div>
 
-                    <div class="tender-actions">
-                        ${tender.url ? `
-                            <a href="${tender.url}" target="_blank" class="btn-secondary">Открыть на TED</a>
+                    <div class="tender-actions" style="display: flex; gap: 10px; flex-wrap: wrap; margin-top: 15px;">
+                        ${tender.html_url ? `
+                            <a href="${tender.html_url}" target="_blank" class="btn-primary" style="flex: 1; min-width: 200px;">
+                                🌐 Открыть на TED
+                            </a>
                         ` : ''}
-                        ${tender.documents && tender.documents.length > 0 ? `
-                            ${tender.documents.slice(0, 3).map((doc, idx) => `
-                                <a href="${doc}" target="_blank" class="btn-secondary">Документ ${idx + 1}</a>
-                            `).join('')}
+                        ${tender.pdf_url ? `
+                            <a href="${tender.pdf_url}" target="_blank" class="btn-secondary" style="flex: 1; min-width: 200px;">
+                                📄 Скачать PDF
+                            </a>
+                        ` : ''}
+                        ${tender.all_pdf_links && Object.keys(tender.all_pdf_links).length > 1 ? `
+                            <details style="flex: 1; min-width: 200px;">
+                                <summary class="btn-secondary" style="cursor: pointer; list-style: none;">
+                                    🌍 PDF на других языках (${Object.keys(tender.all_pdf_links).length})
+                                </summary>
+                                <div style="margin-top: 10px; display: flex; flex-direction: column; gap: 5px;">
+                                    ${Object.entries(tender.all_pdf_links).map(([lang, url]) => `
+                                        <a href="${url}" target="_blank" class="btn-secondary" style="font-size: 0.9em;">
+                                            ${getLangName(lang)} PDF
+                                        </a>
+                                    `).join('')}
+                                </div>
+                            </details>
                         ` : ''}
                     </div>
                 </div>
