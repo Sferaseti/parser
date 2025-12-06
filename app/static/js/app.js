@@ -192,8 +192,26 @@ function logout() {
     authToken = null;
     currentUser = null;
     localStorage.removeItem('token');
+
+    // Hide navigation menu
+    const navMenu = document.getElementById('main-nav');
+    if (navMenu) {
+        navMenu.style.display = 'none';
+    }
+
+    // Reset admin nav link visibility
+    const adminNavLink = document.getElementById('admin-nav-link');
+    if (adminNavLink) {
+        adminNavLink.style.display = 'none';
+    }
+
     document.getElementById('auth-section').style.display = 'block';
     document.getElementById('app-section').style.display = 'none';
+
+    // Redirect to home page if on other pages
+    if (window.location.pathname !== '/') {
+        window.location.href = '/';
+    }
 }
 
 // Subscription Functions
