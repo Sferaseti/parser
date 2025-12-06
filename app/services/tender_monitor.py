@@ -21,6 +21,74 @@ from app.models import Subscription, NotificationLog, User
 logger = logging.getLogger(__name__)
 
 
+def search_tenders(
+    countries: List[str] = None,
+    cpv_codes: List[str] = None,
+    keywords: List[str] = None,
+    exclude_keywords: List[str] = None,
+    min_value: float = None,
+    max_value: float = None,
+    date_from: str = None,
+    date_to: str = None,
+    page_num: int = 1,
+    page_size: int = 100
+) -> List[Dict]:
+    """
+    Search for tenders using TEDParser
+
+    Args:
+        countries: List of country codes (e.g., ['PL', 'DE'])
+        cpv_codes: List of CPV codes
+        keywords: List of keywords to search for
+        exclude_keywords: List of keywords to exclude
+        min_value: Minimum tender value
+        max_value: Maximum tender value
+        date_from: Start date (YYYY-MM-DD)
+        date_to: End date (YYYY-MM-DD)
+        page_num: Page number
+        page_size: Number of results per page
+
+    Returns:
+        List of tender dictionaries
+    """
+    try:
+        # Build parser configuration
+        config = {
+            "filters": {
+                "query": {"value": ""},
+                "fields": {
+                    "value": "ND,PD,publication-number,notice-title,buyer-name,form-type"
+                },
+                "keywords": {"value": keywords or []},
+                "exclude_keywords": {"value": exclude_keywords or []},
+                "countries": {"value": countries or []},
+                "cpv_codes": {"value": cpv_codes or []},
+                "min_value": {"value": min_value},
+                "max_value": {"value": max_value},
+                "date_from": {"value": date_from or ""},
+                "date_to": {"value": date_to or ""}
+            },
+            "notifications": {"enabled": False},
+            "api": {
+                "base_url": "https://api.ted.europa.eu/v3",
+                "timeout": 30,
+                "max_retries": 3
+            }
+        }
+
+        # Initialize parser
+        parser = TEDParser(config_dict=config)
+
+        # Get tenders
+        tenders = parser.get_all_notices(max_pages=1)
+
+        return tenders or []
+
+    except Exception as e:
+        logger.error(f"Error searching tenders: {e}")
+        return []
+
+
 class TenderMonitorService:
     """Service for monitoring tenders for all subscriptions"""
 
