@@ -3,6 +3,11 @@
 let authToken = localStorage.getItem('token');
 let currentUser = null;
 
+// Search pagination
+let currentSearchParams = null;
+let currentPage = 1;
+let allSearchResults = [];
+
 // Initialize
 document.addEventListener('DOMContentLoaded', () => {
     if (authToken) {
@@ -423,6 +428,10 @@ async function translateMultiple(texts, targetLang = 'ru') {
 async function searchTenders(event) {
     event.preventDefault();
 
+    // Reset pagination
+    currentPage = 1;
+    allSearchResults = [];
+
     const resultsContainer = document.getElementById('search-results');
     resultsContainer.innerHTML = '<p>🔍 Поиск тендеров...</p>';
 
@@ -516,8 +525,11 @@ async function searchTenders(event) {
         date_to: date_to,
         deadline_from: deadline_from,
         deadline_to: deadline_to,
-        limit: 20
+        limit: 100
     };
+
+    // Save current search params for pagination
+    currentSearchParams = data;
 
     try {
         const response = await fetch('/api/search/tenders', {
@@ -557,14 +569,101 @@ async function searchTenders(event) {
                 result.message = `Found ${result.results.length} tenders matching your criteria`;
             }
 
+            // Store results
+            allSearchResults = result.results || [];
+
             // Render results directly (titles are already multilingual from API)
-            renderSearchResults(result);
+            renderSearchResults(result, false);
         } else {
             const error = await response.json();
             resultsContainer.innerHTML = `<p class="error">Ошибка поиска: ${error.detail}</p>`;
         }
     } catch (error) {
         resultsContainer.innerHTML = '<p class="error">Ошибка поиска. Попробуйте еще раз.</p>';
+    }
+}
+
+async function loadMoreTenders() {
+    if (!currentSearchParams) {
+        alert('Сначала выполните поиск');
+        return;
+    }
+
+    // Increment page
+    currentPage++;
+
+    const loadMoreBtn = document.getElementById('load-more-btn');
+    if (loadMoreBtn) {
+        loadMoreBtn.disabled = true;
+        loadMoreBtn.textContent = '⏳ Загрузка...';
+    }
+
+    try {
+        // Add page parameter to search
+        const data = {
+            ...currentSearchParams,
+            page: currentPage
+        };
+
+        const response = await fetch('/api/search/tenders', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${authToken}`
+            },
+            body: JSON.stringify(data)
+        });
+
+        if (response.ok) {
+            const result = await response.json();
+
+            // Apply deadline filter if needed
+            if (data.deadline_from || data.deadline_to) {
+                result.results = result.results.filter(tender => {
+                    const deadline = tender.deadline;
+                    if (!deadline || deadline === 'N/A') return false;
+
+                    const deadlineDate = new Date(deadline);
+
+                    if (data.deadline_from) {
+                        const fromDate = new Date(data.deadline_from);
+                        if (deadlineDate < fromDate) return false;
+                    }
+
+                    if (data.deadline_to) {
+                        const toDate = new Date(data.deadline_to);
+                        if (deadlineDate > toDate) return false;
+                    }
+
+                    return true;
+                });
+            }
+
+            // Append new results
+            if (result.results && result.results.length > 0) {
+                allSearchResults = allSearchResults.concat(result.results);
+                renderSearchResults({ results: allSearchResults, message: `Найдено ${allSearchResults.length} тендеров` }, true);
+            } else {
+                // No more results
+                if (loadMoreBtn) {
+                    loadMoreBtn.textContent = 'Больше результатов нет';
+                    loadMoreBtn.disabled = true;
+                }
+            }
+        } else {
+            alert('Ошибка загрузки следующей страницы');
+            if (loadMoreBtn) {
+                loadMoreBtn.disabled = false;
+                loadMoreBtn.textContent = '📥 Загрузить еще';
+            }
+        }
+    } catch (error) {
+        console.error('Error loading more:', error);
+        alert('Ошибка загрузки');
+        if (loadMoreBtn) {
+            loadMoreBtn.disabled = false;
+            loadMoreBtn.textContent = '📥 Загрузить еще';
+        }
     }
 }
 
@@ -776,7 +875,7 @@ function formatBudget(value, currency) {
     return `${formatted} ${currency}`;
 }
 
-function renderSearchResults(result) {
+function renderSearchResults(result, hasMore = true) {
     const container = document.getElementById('search-results');
 
     if (!result.results || result.results.length === 0) {
@@ -889,6 +988,13 @@ function renderSearchResults(result) {
                 </div>
             `).join('')}
         </div>
+        ${hasMore && result.results.length === 100 ? `
+            <div style="text-align: center; margin-top: 30px;">
+                <button id="load-more-btn" class="btn-primary" onclick="loadMoreTenders()" style="padding: 15px 40px; font-size: 16px;">
+                    📥 Загрузить еще 100 результатов
+                </button>
+            </div>
+        ` : ''}
     `;
 
     container.innerHTML = html;
