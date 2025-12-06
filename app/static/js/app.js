@@ -762,6 +762,131 @@ async function saveAsSubscription() {
     }
 }
 
+async function exportToExcel(event) {
+    // Get button element
+    const button = event ? event.target : null;
+    const originalText = button ? button.textContent : '📊 Выгрузить все в Excel';
+
+    // Show loading indicator
+    if (button) {
+        button.disabled = true;
+        button.textContent = '⏳ Формирование Excel...';
+    }
+
+    // Collect current filter values from the search form
+    const countries = getCheckedValues('country');
+    const cpv_codes = getCheckedValues('cpv');
+    const keywords = parseCommaList(document.getElementById('search-keywords').value);
+    const exclude_keywords = parseCommaList(document.getElementById('search-exclude-keywords').value);
+
+    let min_value = parseInt(document.getElementById('search-min-value').value) || null;
+    let max_value = parseInt(document.getElementById('search-max-value').value) || null;
+
+    // Check if any value range checkbox is selected
+    const valueRanges = getCheckedValues('value-range');
+    if (valueRanges.length > 0) {
+        const range = valueRanges[0].split('-');
+        if (!min_value) min_value = parseInt(range[0]);
+        if (!max_value) max_value = parseInt(range[1]);
+    }
+
+    let date_from = document.getElementById('search-date-from').value || null;
+    let date_to = document.getElementById('search-date-to').value || null;
+
+    // Check if any date range checkbox is selected
+    const dateRanges = getCheckedValues('date-range');
+    if (dateRanges.length > 0 && !date_from) {
+        const today = new Date();
+        const range = dateRanges[0];
+
+        if (range === 'today') {
+            date_from = today.toISOString().split('T')[0];
+            date_to = today.toISOString().split('T')[0];
+        } else if (range === 'week') {
+            const weekAgo = new Date(today);
+            weekAgo.setDate(today.getDate() - 7);
+            date_from = weekAgo.toISOString().split('T')[0];
+            date_to = today.toISOString().split('T')[0];
+        } else if (range === 'month') {
+            const monthAgo = new Date(today);
+            monthAgo.setDate(today.getDate() - 30);
+            date_from = monthAgo.toISOString().split('T')[0];
+            date_to = today.toISOString().split('T')[0];
+        } else if (range === 'quarter') {
+            const quarterAgo = new Date(today);
+            quarterAgo.setDate(today.getDate() - 90);
+            date_from = quarterAgo.toISOString().split('T')[0];
+            date_to = today.toISOString().split('T')[0];
+        }
+    }
+
+    // Prepare request data
+    const data = {
+        countries: countries,
+        cpv_codes: cpv_codes,
+        keywords: keywords,
+        exclude_keywords: exclude_keywords,
+        min_value: min_value,
+        max_value: max_value,
+        date_from: date_from,
+        date_to: date_to,
+        page: 1,
+        limit: 100  // Will be ignored by export endpoint, but required by schema
+    };
+
+    console.log('Exporting to Excel with filters:', data);
+
+    try {
+        // Call export API endpoint
+        const response = await fetch('/api/search/export-excel', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${authToken}`
+            },
+            body: JSON.stringify(data)
+        });
+
+        if (response.ok) {
+            // Get the filename from Content-Disposition header
+            const contentDisposition = response.headers.get('Content-Disposition');
+            let filename = 'TED_Tenders.xlsx';
+            if (contentDisposition) {
+                const filenameMatch = contentDisposition.match(/filename="?(.+)"?/);
+                if (filenameMatch) {
+                    filename = filenameMatch[1];
+                }
+            }
+
+            // Download the file
+            const blob = await response.blob();
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            window.URL.revokeObjectURL(url);
+            document.body.removeChild(a);
+
+            alert('✅ Excel файл успешно сформирован и загружен!');
+        } else {
+            const error = await response.json();
+            alert(`❌ Ошибка при формировании Excel: ${error.detail}`);
+            console.error('Excel export error:', error);
+        }
+    } catch (error) {
+        alert('❌ Ошибка сети при формировании Excel: ' + error.message);
+        console.error('Network error:', error);
+    } finally {
+        // Restore button state
+        if (button) {
+            button.disabled = false;
+            button.textContent = originalText;
+        }
+    }
+}
+
 async function translateAndRenderResults(result) {
     const resultsContainer = document.getElementById('search-results');
 

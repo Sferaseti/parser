@@ -3,14 +3,22 @@ Real-time tender search API
 """
 
 from fastapi import APIRouter, Depends, HTTPException
+from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 from typing import List, Optional
 from pydantic import BaseModel
+from datetime import datetime
+import io
 
 from ..database import get_db
 from ..models import User
 from ..auth import get_current_active_user
 from ted_parser import TEDParser
+
+# Excel generation
+from openpyxl import Workbook
+from openpyxl.styles import Font, Alignment, PatternFill, Border, Side
+from openpyxl.utils import get_column_letter
 
 router = APIRouter(prefix="/api/search", tags=["search"])
 
@@ -279,4 +287,281 @@ def search_tenders(
         raise HTTPException(
             status_code=500,
             detail=f"Search failed: {str(e)}"
+        )
+
+
+@router.post("/export-excel")
+async def export_to_excel(
+    search_req: SearchRequest,
+    current_user: User = Depends(get_current_active_user),
+    db: Session = Depends(get_db)
+):
+    """
+    Export all search results to Excel file
+    Returns Excel file with all matching tenders (not limited to 100)
+    """
+    try:
+        # Build search configuration (same as regular search)
+        config = {
+            "filters": {
+                "query": {"value": ""},
+                "countries": {"value": search_req.countries},
+                "cpv_codes": {"value": search_req.cpv_codes},
+                "keywords": {"value": search_req.keywords},
+                "exclude_keywords": {"value": search_req.exclude_keywords},
+                "min_value": {"value": search_req.min_value or 0},
+                "max_value": {"value": search_req.max_value or 0},
+                "fields": {
+                    "value": "ND,PD,publication-number,notice-title,buyer-name,form-type,organisation-country-buyer,place-of-performance-country-lot,deadline-receipt-tender-date-lot,description-lot,description-proc,BT-27-Lot,BT-27-Lot-Currency"
+                },
+                "date_from": {"value": search_req.date_from or ""},
+                "date_to": {"value": search_req.date_to or ""}
+            },
+            "api": {
+                "base_url": "https://api.ted.europa.eu/v3",
+                "timeout": 30,
+                "max_retries": 3
+            }
+        }
+
+        # Initialize parser
+        parser = TEDParser(config_dict=config)
+
+        # Get ALL results (paginate through multiple pages)
+        all_tenders = []
+        page = 1
+        max_pages = 10  # Limit to 1000 results (10 pages × 100)
+
+        while page <= max_pages:
+            search_response = parser.search_notices(page=page, limit=100)
+
+            if not search_response or 'notices' not in search_response:
+                break
+
+            notices = search_response['notices']
+            if not notices:
+                break
+
+            # Apply additional filtering
+            filtered = parser.filter_notices(notices)
+
+            # Process each tender
+            for tender in filtered:
+                # Extract multilingual fields
+                def get_multilingual_value(field_data, priority_langs=['rus', 'eng', 'pol', 'deu']):
+                    if not field_data:
+                        return None
+                    if isinstance(field_data, dict):
+                        for lang in priority_langs:
+                            if lang in field_data:
+                                val = field_data[lang]
+                                if isinstance(val, list) and len(val) > 0:
+                                    return val[0] if isinstance(val[0], str) else str(val[0])
+                                elif isinstance(val, str):
+                                    return val
+                        for lang_code, val in field_data.items():
+                            if isinstance(val, list) and len(val) > 0:
+                                return val[0] if isinstance(val[0], str) else str(val[0])
+                            elif isinstance(val, str):
+                                return val
+                    if isinstance(field_data, list) and len(field_data) > 0:
+                        return field_data[0].get('value', '') if isinstance(field_data[0], dict) else str(field_data[0])
+                    return str(field_data) if field_data else None
+
+                notice_id = tender.get('publication-number', '') or tender.get('ND', 'N/A')
+                title = get_multilingual_value(tender.get('notice-title', {})) or 'No title'
+                buyer_name = get_multilingual_value(tender.get('buyer-name', {})) or 'N/A'
+
+                publication_date = tender.get('PD', 'N/A')
+                if isinstance(publication_date, str) and '+' in publication_date:
+                    publication_date = publication_date.split('+')[0]
+
+                form_type = tender.get('form-type', 'N/A')
+
+                buyer_country_list = tender.get('organisation-country-buyer', [])
+                buyer_country = buyer_country_list[0] if isinstance(buyer_country_list, list) and len(buyer_country_list) > 0 else 'N/A'
+
+                performance_country_list = tender.get('place-of-performance-country-lot', [])
+                performance_country = performance_country_list[0] if isinstance(performance_country_list, list) and len(performance_country_list) > 0 else 'N/A'
+
+                deadline_list = tender.get('deadline-receipt-tender-date-lot', [])
+                deadline = None
+                if isinstance(deadline_list, list) and len(deadline_list) > 0:
+                    deadline = deadline_list[0]
+                    if isinstance(deadline, str) and '+' in deadline:
+                        deadline = deadline.split('+')[0]
+
+                description_lot = get_multilingual_value(tender.get('description-lot', {}))
+                description_proc = get_multilingual_value(tender.get('description-proc', {}))
+                description = description_lot or description_proc or ''
+
+                value_list = tender.get('BT-27-Lot', [])
+                currency_list = tender.get('BT-27-Lot-Currency', [])
+
+                estimated_value = None
+                currency = None
+
+                if isinstance(value_list, list) and len(value_list) > 0:
+                    try:
+                        estimated_value = float(value_list[0])
+                    except (ValueError, TypeError):
+                        estimated_value = None
+
+                if isinstance(currency_list, list) and len(currency_list) > 0:
+                    currency = currency_list[0]
+
+                # Extract URLs from links
+                links = tender.get('links', {})
+                html_url = ''
+                pdf_url = ''
+
+                if isinstance(links, dict):
+                    html_links = links.get('html', {})
+                    if isinstance(html_links, dict):
+                        for lang in ['RUS', 'ENG', 'POL', 'DEU']:
+                            if lang in html_links:
+                                html_url = html_links[lang]
+                                break
+                        if not html_url and html_links:
+                            html_url = list(html_links.values())[0]
+
+                    pdf_links = links.get('pdf', {})
+                    if isinstance(pdf_links, dict):
+                        for lang in ['RUS', 'ENG', 'POL', 'DEU']:
+                            if lang in pdf_links:
+                                pdf_url = pdf_links[lang]
+                                break
+                        if not pdf_url and pdf_links:
+                            pdf_url = list(pdf_links.values())[0]
+
+                all_tenders.append({
+                    'notice_id': notice_id,
+                    'title': title,
+                    'buyer_name': buyer_name,
+                    'buyer_country': buyer_country,
+                    'performance_country': performance_country,
+                    'publication_date': publication_date,
+                    'deadline': deadline or 'N/A',
+                    'description': description,
+                    'estimated_value': estimated_value,
+                    'currency': currency or 'N/A',
+                    'form_type': form_type,
+                    'html_url': html_url,
+                    'pdf_url': pdf_url
+                })
+
+            # Check if there are more pages
+            if len(notices) < 100:
+                break
+
+            page += 1
+
+        # Sort by publication date (newest first)
+        def get_sort_key(tender):
+            pub_date = tender.get('publication_date', 'N/A')
+            if pub_date == 'N/A' or not pub_date or pub_date == '':
+                return datetime(1900, 1, 1)
+            try:
+                if 'T' in pub_date or '+' in pub_date:
+                    date_str = pub_date.split('T')[0] if 'T' in pub_date else pub_date.split('+')[0]
+                    return datetime.strptime(date_str, '%Y-%m-%d')
+                else:
+                    return datetime.strptime(pub_date, '%Y-%m-%d')
+            except:
+                return datetime(1900, 1, 1)
+
+        all_tenders.sort(key=get_sort_key, reverse=True)
+
+        # Create Excel file
+        wb = Workbook()
+        ws = wb.active
+        ws.title = "TED Tenders"
+
+        # Define header style
+        header_fill = PatternFill(start_color="4472C4", end_color="4472C4", fill_type="solid")
+        header_font = Font(bold=True, color="FFFFFF", size=11)
+        header_alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
+
+        border_side = Side(style='thin', color="000000")
+        border = Border(left=border_side, right=border_side, top=border_side, bottom=border_side)
+
+        # Headers
+        headers = [
+            "ID извещения",
+            "Название тендера",
+            "Заказчик",
+            "Страна заказчика",
+            "Страна выполнения",
+            "Дата публикации",
+            "Дедлайн подачи",
+            "Описание",
+            "Бюджет",
+            "Валюта",
+            "Тип формы",
+            "Ссылка HTML",
+            "Ссылка PDF"
+        ]
+
+        # Write headers
+        for col_num, header in enumerate(headers, 1):
+            cell = ws.cell(row=1, column=col_num)
+            cell.value = header
+            cell.fill = header_fill
+            cell.font = header_font
+            cell.alignment = header_alignment
+            cell.border = border
+
+        # Set column widths
+        column_widths = [20, 50, 30, 15, 15, 15, 15, 60, 15, 10, 15, 50, 50]
+        for col_num, width in enumerate(column_widths, 1):
+            ws.column_dimensions[get_column_letter(col_num)].width = width
+
+        # Write data
+        for row_num, tender in enumerate(all_tenders, 2):
+            data = [
+                tender['notice_id'],
+                tender['title'],
+                tender['buyer_name'],
+                tender['buyer_country'],
+                tender['performance_country'],
+                tender['publication_date'],
+                tender['deadline'],
+                tender['description'][:500] if tender['description'] else '',  # Limit description
+                tender['estimated_value'] if tender['estimated_value'] else '',
+                tender['currency'],
+                tender['form_type'],
+                tender['html_url'],
+                tender['pdf_url']
+            ]
+
+            for col_num, value in enumerate(data, 1):
+                cell = ws.cell(row=row_num, column=col_num)
+                cell.value = value
+                cell.border = border
+                cell.alignment = Alignment(vertical="top", wrap_text=True)
+
+        # Freeze header row
+        ws.freeze_panes = "A2"
+
+        # Save to bytes
+        excel_file = io.BytesIO()
+        wb.save(excel_file)
+        excel_file.seek(0)
+
+        # Generate filename with timestamp
+        filename = f"TED_Tenders_{datetime.now().strftime('%Y%m%d_%H%M%S')}.xlsx"
+
+        # Return as downloadable file
+        return StreamingResponse(
+            excel_file,
+            media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            headers={
+                "Content-Disposition": f"attachment; filename={filename}"
+            }
+        )
+
+    except Exception as e:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Excel export failed: {str(e)}"
         )
