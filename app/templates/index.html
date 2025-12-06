@@ -330,6 +330,64 @@
                         <p>Загрузка статистики...</p>
                     </div>
 
+                    <!-- Email Settings -->
+                    <div style="background: #e3f2fd; border: 2px solid #2196f3; padding: 20px; border-radius: 8px; margin-bottom: 20px;">
+                        <h3 style="margin-top: 0; color: #1976d2;">📧 Настройка почты для отправки уведомлений</h3>
+                        <p style="margin-bottom: 15px; color: #555;">Настройте SMTP-сервер для отправки email уведомлений пользователям</p>
+
+                        <div id="email-settings-status" style="margin-bottom: 15px;">
+                            <p>Загрузка настроек...</p>
+                        </div>
+
+                        <button class="btn-primary" onclick="showEmailSettingsForm()" id="btn-show-email-form">Настроить почту</button>
+
+                        <!-- Email Settings Form -->
+                        <div id="email-settings-form" style="display:none; margin-top: 20px; background: #fff; padding: 20px; border-radius: 5px;">
+                            <form onsubmit="saveEmailSettings(event)">
+                                <div class="form-group">
+                                    <label>SMTP Сервер *</label>
+                                    <input type="text" id="smtp-server" required placeholder="smtp.gmail.com">
+                                    <small>Например: smtp.gmail.com, smtp.mail.ru, smtp.yandex.ru</small>
+                                </div>
+
+                                <div class="form-group">
+                                    <label>SMTP Порт *</label>
+                                    <input type="number" id="smtp-port" required placeholder="587" value="587">
+                                    <small>Обычно 587 для TLS или 465 для SSL</small>
+                                </div>
+
+                                <div class="form-group">
+                                    <label>Email / Имя пользователя *</label>
+                                    <input type="email" id="smtp-username" required placeholder="your-email@gmail.com">
+                                    <small>Email адрес для авторизации на SMTP сервере</small>
+                                </div>
+
+                                <div class="form-group">
+                                    <label>Пароль приложения *</label>
+                                    <input type="password" id="smtp-password" required placeholder="Пароль или App Password">
+                                    <small>Для Gmail используйте App Password (Пароли приложений)</small>
+                                </div>
+
+                                <div class="form-group">
+                                    <label>Email отправителя *</label>
+                                    <input type="email" id="from-email" required placeholder="noreply@yourdomain.com">
+                                    <small>Email адрес, который увидят получатели</small>
+                                </div>
+
+                                <div class="form-group">
+                                    <label>Имя отправителя</label>
+                                    <input type="text" id="from-name" placeholder="TED Tender Monitor">
+                                    <small>Название, которое увидят получатели</small>
+                                </div>
+
+                                <div class="form-actions">
+                                    <button type="submit" class="btn-primary">💾 Сохранить настройки</button>
+                                    <button type="button" class="btn-secondary" onclick="hideEmailSettingsForm()">Отмена</button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+
                     <!-- User Management -->
                     <div style="background: #f8f9fa; border: 2px solid #dee2e6; padding: 20px; border-radius: 8px; margin-bottom: 20px;">
                         <h3 style="margin-top: 0; color: #495057;">👥 Управление пользователями</h3>
@@ -409,6 +467,6 @@
         </footer>
     </div>
 
-    <script src="/static/js/app.js?v=5"></script>
+    <script src="/static/js/app.js?v=6"></script>
 </body>
 </html>

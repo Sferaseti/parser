@@ -27,6 +27,22 @@ class User(Base):
     subscriptions = relationship("Subscription", back_populates="user", cascade="all, delete-orphan")
 
 
+class EmailSettings(Base):
+    """Email SMTP settings model"""
+    __tablename__ = "email_settings"
+
+    id = Column(Integer, primary_key=True, index=True)
+    smtp_server = Column(String, nullable=False)  # e.g., smtp.gmail.com
+    smtp_port = Column(Integer, nullable=False)   # e.g., 587
+    smtp_username = Column(String, nullable=False)  # Email address
+    smtp_password = Column(String, nullable=False)  # App password
+    from_email = Column(String, nullable=False)  # Sender email
+    from_name = Column(String, nullable=True)    # Sender name
+    is_active = Column(Boolean, default=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+
 class Subscription(Base):
     """Subscription/Filter model"""
     __tablename__ = "subscriptions"
@@ -44,6 +60,8 @@ class Subscription(Base):
     exclude_keywords = Column(JSON, default=list)
     min_value = Column(Integer, nullable=True)
     max_value = Column(Integer, nullable=True)
+    date_from = Column(String, nullable=True)  # YYYY-MM-DD format
+    date_to = Column(String, nullable=True)    # YYYY-MM-DD format
 
     # Notification settings
     notify_email = Column(Boolean, default=True)

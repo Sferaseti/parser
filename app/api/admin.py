@@ -8,7 +8,7 @@ from typing import List, Optional
 from pydantic import BaseModel
 
 from ..database import get_db
-from ..models import User, Subscription
+from ..models import User, Subscription, EmailSettings
 from ..auth import get_current_active_user
 from ..services.email_service import send_notification_email, send_bulk_notifications
 from ..services.tender_monitor import search_tenders
@@ -373,3 +373,101 @@ async def delete_user_admin(
     db.commit()
 
     return {"message": "User deleted successfully"}
+
+
+# Email Settings Management
+class EmailSettingsCreate(BaseModel):
+    smtp_server: str
+    smtp_port: int
+    smtp_username: str
+    smtp_password: str
+    from_email: str
+    from_name: Optional[str] = None
+
+
+class EmailSettingsResponse(BaseModel):
+    id: int
+    smtp_server: str
+    smtp_port: int
+    smtp_username: str
+    smtp_password: str  # In production, you might want to mask this
+    from_email: str
+    from_name: Optional[str]
+    is_active: bool
+
+
+@router.get("/email-settings")
+async def get_email_settings(
+    admin_user: User = Depends(get_admin_user),
+    db: Session = Depends(get_db)
+):
+    """Get current email settings"""
+    settings = db.query(EmailSettings).filter(EmailSettings.is_active == True).first()
+
+    if not settings:
+        return {
+            "configured": False,
+            "message": "Email settings not configured yet"
+        }
+
+    return {
+        "configured": True,
+        "settings": {
+            "id": settings.id,
+            "smtp_server": settings.smtp_server,
+            "smtp_port": settings.smtp_port,
+            "smtp_username": settings.smtp_username,
+            "smtp_password": "***hidden***",  # Don't send password to frontend
+            "from_email": settings.from_email,
+            "from_name": settings.from_name,
+            "is_active": settings.is_active
+        }
+    }
+
+
+@router.post("/email-settings")
+async def create_or_update_email_settings(
+    settings_data: EmailSettingsCreate,
+    admin_user: User = Depends(get_admin_user),
+    db: Session = Depends(get_db)
+):
+    """Create or update email settings"""
+    # Deactivate all existing settings
+    db.query(EmailSettings).update({"is_active": False})
+
+    # Create new settings
+    new_settings = EmailSettings(
+        smtp_server=settings_data.smtp_server,
+        smtp_port=settings_data.smtp_port,
+        smtp_username=settings_data.smtp_username,
+        smtp_password=settings_data.smtp_password,
+        from_email=settings_data.from_email,
+        from_name=settings_data.from_name,
+        is_active=True
+    )
+
+    db.add(new_settings)
+    db.commit()
+    db.refresh(new_settings)
+
+    return {
+        "message": "Email settings saved successfully",
+        "id": new_settings.id
+    }
+
+
+@router.delete("/email-settings")
+async def delete_email_settings(
+    admin_user: User = Depends(get_admin_user),
+    db: Session = Depends(get_db)
+):
+    """Delete email settings"""
+    settings = db.query(EmailSettings).filter(EmailSettings.is_active == True).first()
+
+    if not settings:
+        raise HTTPException(status_code=404, detail="No active email settings found")
+
+    db.delete(settings)
+    db.commit()
+
+    return {"message": "Email settings deleted successfully"}

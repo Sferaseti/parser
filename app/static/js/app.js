@@ -151,6 +151,7 @@ async function loadApp() {
                 if (subscriptionsSection) subscriptionsSection.style.display = 'none';
 
                 await loadAdminStats();
+                await loadEmailSettings();
                 await loadUsers();
             } else {
                 // Regular user: hide admin panel, show search and subscriptions
@@ -1176,5 +1177,83 @@ async function deleteUser(userId) {
         }
     } catch (error) {
         alert('Ошибка удаления пользователя');
+    }
+}
+
+// Email Settings Functions
+async function loadEmailSettings() {
+    try {
+        const response = await fetch('/api/admin/email-settings', {
+            headers: {'Authorization': `Bearer ${authToken}`}
+        });
+
+        if (response.ok) {
+            const data = await response.json();
+            const statusDiv = document.getElementById('email-settings-status');
+
+            if (data.configured) {
+                const settings = data.settings;
+                statusDiv.innerHTML = `
+                    <div style="background: #d4edda; color: #155724; padding: 10px; border-radius: 5px; border: 1px solid #c3e6cb;">
+                        <strong>✓ Почта настроена</strong><br>
+                        <small>SMTP: ${settings.smtp_server}:${settings.smtp_port} | От: ${settings.from_email}</small>
+                    </div>
+                `;
+            } else {
+                statusDiv.innerHTML = `
+                    <div style="background: #fff3cd; color: #856404; padding: 10px; border-radius: 5px; border: 1px solid #ffc107;">
+                        <strong>⚠ Почта не настроена</strong><br>
+                        <small>Уведомления пользователям не будут отправляться</small>
+                    </div>
+                `;
+            }
+        }
+    } catch (error) {
+        console.error('Failed to load email settings:', error);
+    }
+}
+
+function showEmailSettingsForm() {
+    document.getElementById('email-settings-form').style.display = 'block';
+    document.getElementById('btn-show-email-form').style.display = 'none';
+}
+
+function hideEmailSettingsForm() {
+    document.getElementById('email-settings-form').style.display = 'none';
+    document.getElementById('btn-show-email-form').style.display = 'block';
+}
+
+async function saveEmailSettings(event) {
+    event.preventDefault();
+
+    const data = {
+        smtp_server: document.getElementById('smtp-server').value,
+        smtp_port: parseInt(document.getElementById('smtp-port').value),
+        smtp_username: document.getElementById('smtp-username').value,
+        smtp_password: document.getElementById('smtp-password').value,
+        from_email: document.getElementById('from-email').value,
+        from_name: document.getElementById('from-name').value || null
+    };
+
+    try {
+        const response = await fetch('/api/admin/email-settings', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${authToken}`
+            },
+            body: JSON.stringify(data)
+        });
+
+        if (response.ok) {
+            alert('✓ Настройки почты сохранены успешно!');
+            hideEmailSettingsForm();
+            await loadEmailSettings();
+        } else {
+            const error = await response.json();
+            alert(`Ошибка: ${error.detail}`);
+        }
+    } catch (error) {
+        alert('Ошибка сохранения настроек');
     }
 }
