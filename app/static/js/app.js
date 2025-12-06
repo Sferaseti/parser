@@ -139,20 +139,30 @@ async function loadApp() {
                 document.getElementById('user-email').innerHTML = `${currentUser.email} <span style="background: #e74c3c; color: white; padding: 2px 8px; border-radius: 3px; font-size: 0.8em; margin-left: 5px;">👑 ADMIN</span>`;
             }
 
-            // Show/hide admin section
+            // Show/hide sections based on user role
             const adminSection = document.getElementById('admin-section');
-            if (adminSection) {
-                adminSection.style.display = currentUser.is_admin ? 'block' : 'none';
+            const searchSection = document.getElementById('search-section');
+            const subscriptionsSection = document.getElementById('subscriptions-section');
+
+            if (currentUser.is_admin) {
+                // Admin: show admin panel, hide search and subscriptions
+                if (adminSection) adminSection.style.display = 'block';
+                if (searchSection) searchSection.style.display = 'none';
+                if (subscriptionsSection) subscriptionsSection.style.display = 'none';
+
+                await loadAdminStats();
+                await loadUsers();
+            } else {
+                // Regular user: hide admin panel, show search and subscriptions
+                if (adminSection) adminSection.style.display = 'none';
+                if (searchSection) searchSection.style.display = 'block';
+                if (subscriptionsSection) subscriptionsSection.style.display = 'block';
+
+                await loadSubscriptions();
             }
 
             document.getElementById('auth-section').style.display = 'none';
             document.getElementById('app-section').style.display = 'block';
-            await loadSubscriptions();
-
-            // Load admin stats if user is admin
-            if (currentUser.is_admin) {
-                await loadAdminStats();
-            }
         }
     } catch (error) {
         console.error('Failed to load app:', error);
@@ -991,5 +1001,180 @@ async function loadAdminStats() {
         }
     } catch (error) {
         console.error('Failed to load admin stats:', error);
+    }
+}
+
+// User Management Functions
+async function loadUsers() {
+    try {
+        const response = await fetch('/api/admin/users', {
+            headers: {'Authorization': `Bearer ${authToken}`}
+        });
+
+        if (response.ok) {
+            const users = await response.json();
+            renderUsers(users);
+        }
+    } catch (error) {
+        console.error('Failed to load users:', error);
+    }
+}
+
+function renderUsers(users) {
+    const container = document.getElementById('users-list');
+
+    if (users.length === 0) {
+        container.innerHTML = '<p>Нет пользователей</p>';
+        return;
+    }
+
+    container.innerHTML = `
+        <table style="width: 100%; border-collapse: collapse; margin-top: 15px;">
+            <thead>
+                <tr style="background: #f8f9fa; border-bottom: 2px solid #dee2e6;">
+                    <th style="padding: 12px; text-align: left;">Пользователь</th>
+                    <th style="padding: 12px; text-align: left;">Email</th>
+                    <th style="padding: 12px; text-align: left;">Компания</th>
+                    <th style="padding: 12px; text-align: center;">Подписки</th>
+                    <th style="padding: 12px; text-align: center;">Роль</th>
+                    <th style="padding: 12px; text-align: center;">Статус</th>
+                    <th style="padding: 12px; text-align: center;">Действия</th>
+                </tr>
+            </thead>
+            <tbody>
+                ${users.map(user => `
+                    <tr style="border-bottom: 1px solid #dee2e6;">
+                        <td style="padding: 12px;">${user.username}</td>
+                        <td style="padding: 12px;">${user.email}</td>
+                        <td style="padding: 12px;">${user.company_name || '-'}</td>
+                        <td style="padding: 12px; text-align: center;">${user.subscriptions_count}</td>
+                        <td style="padding: 12px; text-align: center;">
+                            ${user.is_admin ? '<span style="background: #e74c3c; color: white; padding: 2px 8px; border-radius: 3px; font-size: 0.85em;">👑 Admin</span>' : '<span style="background: #95a5a6; color: white; padding: 2px 8px; border-radius: 3px; font-size: 0.85em;">User</span>'}
+                        </td>
+                        <td style="padding: 12px; text-align: center;">
+                            ${user.is_active ? '<span style="color: #27ae60;">✓ Активен</span>' : '<span style="color: #e74c3c;">✗ Неактивен</span>'}
+                        </td>
+                        <td style="padding: 12px; text-align: center;">
+                            <button onclick="editUser(${user.id})" style="background: #3498db; color: white; border: none; padding: 5px 10px; border-radius: 3px; cursor: pointer; margin-right: 5px;">✏️ Изменить</button>
+                            <button onclick="deleteUser(${user.id})" style="background: #e74c3c; color: white; border: none; padding: 5px 10px; border-radius: 3px; cursor: pointer;">🗑️ Удалить</button>
+                        </td>
+                    </tr>
+                `).join('')}
+            </tbody>
+        </table>
+    `;
+}
+
+function showCreateUserForm() {
+    document.getElementById('create-user-form').style.display = 'block';
+}
+
+function hideCreateUserForm() {
+    document.getElementById('create-user-form').style.display = 'none';
+    document.getElementById('new-user-form').reset();
+}
+
+async function createNewUser(event) {
+    event.preventDefault();
+
+    const data = {
+        email: document.getElementById('new-user-email').value,
+        username: document.getElementById('new-user-username').value,
+        password: document.getElementById('new-user-password').value,
+        company_name: document.getElementById('new-user-company').value || null,
+        is_admin: document.getElementById('new-user-admin').checked
+    };
+
+    try {
+        const response = await fetch('/api/admin/users', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${authToken}`
+            },
+            body: JSON.stringify(data)
+        });
+
+        if (response.ok) {
+            alert('Пользователь создан успешно!');
+            hideCreateUserForm();
+            await loadUsers();
+        } else {
+            const error = await response.json();
+            alert(`Ошибка: ${error.detail}`);
+        }
+    } catch (error) {
+        alert('Ошибка создания пользователя');
+    }
+}
+
+async function editUser(userId) {
+    // Fetch user data
+    const response = await fetch('/api/admin/users', {
+        headers: {'Authorization': `Bearer ${authToken}`}
+    });
+
+    if (response.ok) {
+        const users = await response.json();
+        const user = users.find(u => u.id === userId);
+
+        if (user) {
+            const newPassword = prompt(`Изменить пользователя: ${user.username}\n\nНовый пароль (оставьте пустым, чтобы не менять):`);
+            const isActive = confirm(`Пользователь активен?\nТекущий статус: ${user.is_active ? 'Активен' : 'Неактивен'}`);
+            const isAdmin = confirm(`Права администратора?\nТекущие права: ${user.is_admin ? 'Администратор' : 'Пользователь'}`);
+
+            const updateData = {
+                is_active: isActive,
+                is_admin: isAdmin
+            };
+
+            if (newPassword && newPassword.trim() !== '') {
+                updateData.password = newPassword;
+            }
+
+            try {
+                const updateResponse = await fetch(`/api/admin/users/${userId}`, {
+                    method: 'PUT',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${authToken}`
+                    },
+                    body: JSON.stringify(updateData)
+                });
+
+                if (updateResponse.ok) {
+                    alert('Пользователь обновлен успешно!');
+                    await loadUsers();
+                } else {
+                    const error = await updateResponse.json();
+                    alert(`Ошибка: ${error.detail}`);
+                }
+            } catch (error) {
+                alert('Ошибка обновления пользователя');
+            }
+        }
+    }
+}
+
+async function deleteUser(userId) {
+    if (!confirm('Вы уверены, что хотите удалить этого пользователя? Это действие необратимо!')) {
+        return;
+    }
+
+    try {
+        const response = await fetch(`/api/admin/users/${userId}`, {
+            method: 'DELETE',
+            headers: {'Authorization': `Bearer ${authToken}`}
+        });
+
+        if (response.ok) {
+            alert('Пользователь удален');
+            await loadUsers();
+        } else {
+            const error = await response.json();
+            alert(`Ошибка: ${error.detail}`);
+        }
+    } catch (error) {
+        alert('Ошибка удаления пользователя');
     }
 }
