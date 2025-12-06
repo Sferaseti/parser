@@ -13,7 +13,7 @@ import logging
 import os
 
 from .database import init_db, SessionLocal
-from .api import auth, subscriptions, search
+from .api import auth, subscriptions, search, admin
 
 # Logging
 logging.basicConfig(
@@ -126,6 +126,7 @@ templates = Jinja2Templates(directory=str(templates_dir))
 app.include_router(auth.router)
 app.include_router(subscriptions.router)
 app.include_router(search.router)
+app.include_router(admin.router)
 
 
 @app.get("/")

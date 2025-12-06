@@ -23,7 +23,12 @@ class SearchRequest(BaseModel):
     exclude_keywords: List[str] = []
     min_value: Optional[int] = None
     max_value: Optional[int] = None
-    limit: int = 20
+    date_from: Optional[str] = None  # Format: YYYY-MM-DD
+    date_to: Optional[str] = None    # Format: YYYY-MM-DD
+    deadline_from: Optional[str] = None  # Format: YYYY-MM-DD
+    deadline_to: Optional[str] = None    # Format: YYYY-MM-DD
+    page: int = 1
+    limit: int = 100
 
 
 class TenderResult(BaseModel):
@@ -59,15 +64,17 @@ def search_tenders(
                 "query": {"value": ""},  # Base query (will be built from other filters)
                 "countries": {"value": search_req.countries},  # Pass as list, not comma-separated string
                 "cpv_codes": {"value": search_req.cpv_codes},  # Pass as list, not comma-separated string
-                "keywords": {"value": ",".join(search_req.keywords) if search_req.keywords else ""},
-                "exclude_keywords": {"value": ",".join(search_req.exclude_keywords) if search_req.exclude_keywords else ""},
+                "keywords": {"value": search_req.keywords},  # Pass as list
+                "exclude_keywords": {"value": search_req.exclude_keywords},  # Pass as list
                 "min_value": {"value": search_req.min_value or 0},
                 "max_value": {"value": search_req.max_value or 0},
                 "fields": {
-                    "value": "publication-number,notice-title,buyer-name,buyer-city,buyer-email,buyer-internet-address,publication-date,description-lot,description-proc,estimated-value-lot,additional-classification-lot,document-url-lot,deadline-date-lot,place-of-performance-city-lot,contract-nature,touchpoint-contact-point-buyer,touchpoint-tel-buyer,touchpoint-email-buyer"
+                    # Используем только проверенные поля, которые точно возвращает TED API
+                    # links объект приходит автоматически и содержит PDF/HTML ссылки
+                    "value": "ND,PD,publication-number,notice-title,buyer-name,form-type,organisation-country-buyer,place-of-performance-country-lot,deadline-receipt-tender-date-lot,description-lot,description-proc,BT-27-Lot,BT-27-Lot-Currency"
                 },
-                "date_from": {"value": ""},  # Will use default (last 30 days)
-                "date_to": {"value": ""}
+                "date_from": {"value": search_req.date_from or ""},
+                "date_to": {"value": search_req.date_to or ""}
             },
             "api": {
                 "base_url": "https://api.ted.europa.eu/v3",
@@ -79,28 +86,30 @@ def search_tenders(
         # Initialize parser with config
         parser = TEDParser(config_dict=config)
 
-        # Perform search
-        search_response = parser.search_notices(limit=search_req.limit)
+        # Perform search with pagination
+        search_response = parser.search_notices(page=search_req.page, limit=search_req.limit)
 
         # Extract results from response
         if not search_response or 'notices' not in search_response:
             results = []
         else:
-            results = search_response['notices']
+            notices = search_response['notices']
+            # Apply additional filtering (keywords, min_value, max_value)
+            results = parser.filter_notices(notices)
 
         # Format results
         tenders = []
         for tender in results:
             # Extract data from multilingual fields
-            def get_multilingual_value(field_data):
-                """Extract value from multilingual field - prioritize Russian, then English"""
+            def get_multilingual_value(field_data, priority_langs=['rus', 'eng', 'pol', 'deu']):
+                """Extract value from multilingual field - prioritize Russian, then English, etc."""
                 if not field_data:
                     return None
 
                 # If it's a dict with language codes
                 if isinstance(field_data, dict):
-                    # Try Russian first, then English, then any language
-                    for lang in ['rus', 'eng', 'deu']:
+                    # Try priority languages first
+                    for lang in priority_langs:
                         if lang in field_data:
                             val = field_data[lang]
                             if isinstance(val, list) and len(val) > 0:
@@ -122,115 +131,143 @@ def search_tenders(
                 return str(field_data) if field_data else None
 
             pub_number = tender.get('publication-number', '')
-            notice_id = pub_number or 'N/A'
-            title = get_multilingual_value(tender.get('notice-title', [])) or 'No title'
-            buyer_name = get_multilingual_value(tender.get('buyer-name', [])) or 'N/A'
+            notice_id = pub_number or tender.get('ND', 'N/A')
 
-            # Build TED URL
-            ted_url = f"https://ted.europa.eu/en/notice/-/detail/{pub_number}" if pub_number else None
+            # Extract multilingual title (приоритет: русский -> английский -> польский -> немецкий -> любой)
+            title = get_multilingual_value(tender.get('notice-title', {})) or 'No title'
 
-            # Extract publication date
-            publication_date = tender.get('publication-date', 'N/A')
+            # Extract buyer name (multilingual)
+            buyer_name = get_multilingual_value(tender.get('buyer-name', {})) or 'N/A'
 
-            # Extract deadline
-            deadline = get_multilingual_value(tender.get('deadline-date-lot', {}))
+            # Extract publication date (PD field)
+            publication_date = tender.get('PD', 'N/A')
+            # Clean up date format (remove timezone if present)
+            if isinstance(publication_date, str) and '+' in publication_date:
+                publication_date = publication_date.split('+')[0]
 
-            # Extract description - try both lot and procedure level
-            description_lot = get_multilingual_value(tender.get('description-lot', {}))
-            description_proc = get_multilingual_value(tender.get('description-proc', {}))
-            description = description_lot or description_proc or title
+            # Extract form type
+            form_type = tender.get('form-type', 'N/A')
 
-            # Extract place of performance city
-            country = get_multilingual_value(tender.get('place-of-performance-city-lot', {}))
-
-            # Extract buyer city
-            buyer_city = get_multilingual_value(tender.get('buyer-city', {})) or 'N/A'
-
-            # Extract buyer contact information
-            buyer_email = get_multilingual_value(tender.get('buyer-email', {})) or get_multilingual_value(tender.get('touchpoint-email-buyer', {}))
-            buyer_website = get_multilingual_value(tender.get('buyer-internet-address', {}))
-            buyer_contact_person = get_multilingual_value(tender.get('touchpoint-contact-point-buyer', {}))
-            buyer_phone = get_multilingual_value(tender.get('touchpoint-tel-buyer', {}))
-
-            # Extract contract nature/type
-            contract_nature = get_multilingual_value(tender.get('contract-nature', {}))
-
-            # Extract estimated value
-            value = None
-            currency = 'EUR'
-            estimated_value_data = tender.get('estimated-value-lot', {})
-            # estimated-value-lot might be multilingual or have direct value
-            if isinstance(estimated_value_data, dict):
-                # Try to get first language value if multilingual
-                for lang_code, values in estimated_value_data.items():
-                    if isinstance(values, list) and len(values) > 0:
-                        val_dict = values[0] if isinstance(values[0], dict) else {}
-                        value = val_dict.get('amount') or val_dict.get('value')
-                        currency = val_dict.get('currency', 'EUR')
-                        break
-
-            # Extract CPV codes from additional-classification-lot
-            cpv_codes = []
-            classifications = tender.get('additional-classification-lot', {})
-            if isinstance(classifications, dict):
-                # Multilingual format
-                for lang_code, cls_list in classifications.items():
-                    if isinstance(cls_list, list):
-                        for cls in cls_list:
-                            if isinstance(cls, (str, int)):
-                                cpv_codes.append(str(cls))
-                            elif isinstance(cls, dict):
-                                code = cls.get('code') or cls.get('value')
-                                if code:
-                                    cpv_codes.append(str(code))
-                    break  # Just use first language
-
-            # Extract document URLs from document-url-lot
-            documents = []
-            doc_urls = tender.get('document-url-lot', {})
-            if isinstance(doc_urls, dict):
-                # Multilingual format
-                for lang_code, url_list in doc_urls.items():
-                    if isinstance(url_list, list):
-                        for url_item in url_list:
-                            if isinstance(url_item, str):
-                                documents.append(url_item)
-                            elif isinstance(url_item, dict):
-                                url = url_item.get('url') or url_item.get('value')
-                                if url:
-                                    documents.append(url)
-                    break  # Just use first language
-
-            # Links contain PDF and HTML URLs
+            # Extract links object (contains PDF, HTML, XML URLs in all languages)
             links = tender.get('links', {})
+            pdf_url = None
+            html_url = None
+            all_pdf_links = {}
+            all_html_links = {}
+
             if isinstance(links, dict):
-                # Add PDF link (English version)
+                # Extract PDF links for all languages
                 pdf_links = links.get('pdf', {})
                 if isinstance(pdf_links, dict):
-                    eng_pdf = pdf_links.get('ENG')
-                    if eng_pdf:
-                        documents.append(eng_pdf)
+                    all_pdf_links = pdf_links
+                    # Приоритет: Русский -> Английский -> Польский -> любой
+                    for lang in ['RUS', 'ENG', 'POL', 'DEU']:
+                        if lang in pdf_links:
+                            pdf_url = pdf_links[lang]
+                            break
+                    # If no priority language found, use first available
+                    if not pdf_url and pdf_links:
+                        pdf_url = list(pdf_links.values())[0]
+
+                # Extract HTML links
+                html_links = links.get('html', {})
+                if isinstance(html_links, dict):
+                    all_html_links = html_links
+                    # Приоритет: Русский -> Английский -> Польский -> любой
+                    for lang in ['RUS', 'ENG', 'POL', 'DEU']:
+                        if lang in html_links:
+                            html_url = html_links[lang]
+                            break
+                    # If no priority language found, use first available
+                    if not html_url and html_links:
+                        html_url = list(html_links.values())[0]
+
+            # Extract country (buyer country)
+            buyer_country_list = tender.get('organisation-country-buyer', [])
+            buyer_country = buyer_country_list[0] if isinstance(buyer_country_list, list) and len(buyer_country_list) > 0 else None
+
+            # Extract place of performance country
+            performance_country_list = tender.get('place-of-performance-country-lot', [])
+            performance_country = performance_country_list[0] if isinstance(performance_country_list, list) and len(performance_country_list) > 0 else None
+
+            # Extract deadline
+            deadline_list = tender.get('deadline-receipt-tender-date-lot', [])
+            deadline = None
+            if isinstance(deadline_list, list) and len(deadline_list) > 0:
+                deadline = deadline_list[0]
+                # Clean up deadline format (remove timezone if present)
+                if isinstance(deadline, str) and '+' in deadline:
+                    deadline = deadline.split('+')[0]
+
+            # Extract description (prioritize lot description, fallback to proc description)
+            description_lot = get_multilingual_value(tender.get('description-lot', {}))
+            description_proc = get_multilingual_value(tender.get('description-proc', {}))
+            description = description_lot or description_proc
+
+            # Truncate description to 300 characters for preview
+            description_preview = None
+            if description:
+                description_preview = description[:300] + '...' if len(description) > 300 else description
+
+            # Extract budget/value (BT-27-Lot - estimated value)
+            value_list = tender.get('BT-27-Lot', [])
+            currency_list = tender.get('BT-27-Lot-Currency', [])
+
+            estimated_value = None
+            currency = None
+
+            if isinstance(value_list, list) and len(value_list) > 0:
+                # Берем первое (максимальное) значение
+                try:
+                    estimated_value = float(value_list[0])
+                except (ValueError, TypeError):
+                    estimated_value = None
+
+            if isinstance(currency_list, list) and len(currency_list) > 0:
+                currency = currency_list[0]
 
             tenders.append({
                 "notice_id": notice_id,
                 "title": title,
                 "buyer_name": buyer_name,
-                "buyer_city": buyer_city,
-                "buyer_email": buyer_email,
-                "buyer_website": buyer_website,
-                "buyer_contact_person": buyer_contact_person,
-                "buyer_phone": buyer_phone,
-                "country": country,
+                "buyer_country": buyer_country,  # Страна заказчика
+                "performance_country": performance_country,  # Страна выполнения
                 "publication_date": publication_date,
-                "deadline": deadline,
-                "value": value,
-                "currency": currency,
-                "cpv_codes": cpv_codes,
-                "description": description,
-                "contract_nature": contract_nature,
-                "url": ted_url,
-                "documents": documents
+                "deadline": deadline,  # Дедлайн подачи заявок
+                "description": description_preview,  # Краткое описание
+                "estimated_value": estimated_value,  # Оценочная стоимость
+                "currency": currency,  # Валюта
+                "form_type": form_type,
+                "pdf_url": pdf_url,
+                "html_url": html_url,
+                "all_pdf_links": all_pdf_links,  # Все PDF ссылки на разных языках
+                "all_html_links": all_html_links,  # Все HTML ссылки на разных языках
+                "url": html_url  # Основная ссылка для совместимости
             })
+
+        # Sort by publication date (newest first) - показываем самые свежие тендеры первыми
+        from datetime import datetime
+
+        def get_sort_key(tender):
+            pub_date = tender.get('publication_date', 'N/A')
+            # Если даты нет, возвращаем очень старую дату
+            if pub_date == 'N/A' or not pub_date or pub_date == '':
+                return datetime(1900, 1, 1)
+
+            try:
+                # Парсим дату в формате YYYY-MM-DD или ISO формате
+                if 'T' in pub_date or '+' in pub_date:
+                    # ISO формат с временем
+                    date_str = pub_date.split('T')[0] if 'T' in pub_date else pub_date.split('+')[0]
+                    return datetime.strptime(date_str, '%Y-%m-%d')
+                else:
+                    # Простой формат YYYY-MM-DD
+                    return datetime.strptime(pub_date, '%Y-%m-%d')
+            except:
+                return datetime(1900, 1, 1)
+
+        # Сортируем по дате: самые свежие (новые даты) первыми
+        tenders.sort(key=get_sort_key, reverse=True)
 
         return {
             "total": len(tenders),

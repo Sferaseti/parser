@@ -525,6 +525,7 @@ async function searchTenders(event) {
         date_to: date_to,
         deadline_from: deadline_from,
         deadline_to: deadline_to,
+        page: 1,
         limit: 100
     };
 

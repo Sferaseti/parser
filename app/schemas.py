@@ -45,6 +45,8 @@ class SubscriptionCreate(BaseModel):
     exclude_keywords: List[str] = Field(default_factory=list)
     min_value: Optional[int] = None
     max_value: Optional[int] = None
+    date_from: Optional[str] = None  # YYYY-MM-DD format
+    date_to: Optional[str] = None    # YYYY-MM-DD format
     notify_email: bool = True
     notify_telegram: bool = False
     telegram_chat_id: Optional[str] = None
@@ -58,6 +60,8 @@ class SubscriptionUpdate(BaseModel):
     exclude_keywords: Optional[List[str]] = None
     min_value: Optional[int] = None
     max_value: Optional[int] = None
+    date_from: Optional[str] = None
+    date_to: Optional[str] = None
     is_active: Optional[bool] = None
     notify_email: Optional[bool] = None
     notify_telegram: Optional[bool] = None
@@ -76,6 +80,8 @@ class SubscriptionResponse(BaseModel):
     exclude_keywords: List[str]
     min_value: Optional[int]
     max_value: Optional[int]
+    date_from: Optional[str]
+    date_to: Optional[str]
     notify_email: bool
     notify_telegram: bool
     telegram_chat_id: Optional[str]

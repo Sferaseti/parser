@@ -10,10 +10,14 @@ from .models import Base
 
 # SQLite database - use /tmp for Vercel serverless
 IS_VERCEL = os.getenv('VERCEL') == '1'
+IS_FLY = os.path.exists('/data')  # Fly.io persistent volume
 
 if IS_VERCEL:
     # In Vercel, use /tmp directory (ephemeral, but writable)
     DATABASE_URL = "sqlite:////tmp/saas_tenders.db"
+elif IS_FLY:
+    # On Fly.io, use persistent volume
+    DATABASE_URL = "sqlite:////data/saas_tenders.db"
 else:
     # Local development
     DATABASE_URL = "sqlite:///./saas_tenders.db"

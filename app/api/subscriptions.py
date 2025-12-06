@@ -21,25 +21,37 @@ def create_subscription(
     db: Session = Depends(get_db)
 ):
     """Create new subscription/filter"""
-    db_subscription = Subscription(
-        user_id=current_user.id,
-        name=subscription.name,
-        countries=subscription.countries,
-        cpv_codes=subscription.cpv_codes,
-        keywords=subscription.keywords,
-        exclude_keywords=subscription.exclude_keywords,
-        min_value=subscription.min_value,
-        max_value=subscription.max_value,
-        notify_email=subscription.notify_email,
-        notify_telegram=subscription.notify_telegram,
-        telegram_chat_id=subscription.telegram_chat_id
-    )
+    try:
+        print(f"Creating subscription for user {current_user.id}: {subscription.model_dump()}")
 
-    db.add(db_subscription)
-    db.commit()
-    db.refresh(db_subscription)
+        db_subscription = Subscription(
+            user_id=current_user.id,
+            name=subscription.name,
+            countries=subscription.countries,
+            cpv_codes=subscription.cpv_codes,
+            keywords=subscription.keywords,
+            exclude_keywords=subscription.exclude_keywords,
+            min_value=subscription.min_value,
+            max_value=subscription.max_value,
+            date_from=subscription.date_from,
+            date_to=subscription.date_to,
+            notify_email=subscription.notify_email,
+            notify_telegram=subscription.notify_telegram,
+            telegram_chat_id=subscription.telegram_chat_id
+        )
 
-    return db_subscription
+        db.add(db_subscription)
+        db.commit()
+        db.refresh(db_subscription)
+
+        print(f"Subscription created successfully: {db_subscription.id}")
+        return db_subscription
+    except Exception as e:
+        print(f"ERROR creating subscription: {type(e).__name__}: {str(e)}")
+        import traceback
+        traceback.print_exc()
+        db.rollback()
+        raise HTTPException(status_code=500, detail=f"Failed to create subscription: {str(e)}")
 
 
 @router.get("/", response_model=List[SubscriptionResponse])

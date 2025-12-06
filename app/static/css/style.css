@@ -169,6 +169,23 @@ header h1 {
     background: #d0d0d0;
 }
 
+.btn-success {
+    padding: 12px 24px;
+    background: linear-gradient(135deg, #27ae60 0%, #229954 100%);
+    color: white;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 1em;
+    text-decoration: none;
+    display: inline-block;
+    transition: transform 0.2s;
+}
+
+.btn-success:hover {
+    transform: translateY(-2px);
+}
+
 /* Form */
 .form-group {
     margin-bottom: 20px;
