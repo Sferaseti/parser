@@ -383,11 +383,20 @@ function clearFilters() {
     // Clear all checkboxes
     document.querySelectorAll('input[type="checkbox"]').forEach(cb => cb.checked = false);
 
+    // Clear all radio buttons
+    document.querySelectorAll('input[type="radio"]').forEach(rb => rb.checked = false);
+
     // Clear text inputs
     document.getElementById('search-keywords').value = '';
     document.getElementById('search-exclude-keywords').value = '';
     document.getElementById('search-min-value').value = '';
     document.getElementById('search-max-value').value = '';
+
+    // Clear date inputs
+    document.getElementById('search-date-from').value = '';
+    document.getElementById('search-date-to').value = '';
+    document.getElementById('search-deadline-from').value = '';
+    document.getElementById('search-deadline-to').value = '';
 
     // Clear results
     document.getElementById('search-results').innerHTML = '';
@@ -462,9 +471,9 @@ async function searchTenders(event) {
     let date_from = document.getElementById('search-date-from').value || null;
     let date_to = document.getElementById('search-date-to').value || null;
 
-    // Check if any date range checkbox is selected
+    // Check if any date range radio button is selected
     const dateRanges = getCheckedValues('date-range');
-    if (dateRanges.length > 0 && !date_from) {
+    if (dateRanges.length > 0 && dateRanges[0] !== '' && !date_from) {
         const today = new Date();
         const range = dateRanges[0];
 
@@ -493,9 +502,9 @@ async function searchTenders(event) {
     let deadline_from = document.getElementById('search-deadline-from').value || null;
     let deadline_to = document.getElementById('search-deadline-to').value || null;
 
-    // Check if any deadline range checkbox is selected
+    // Check if any deadline range radio button is selected
     const deadlineRanges = getCheckedValues('deadline-range');
-    if (deadlineRanges.length > 0 && !deadline_from) {
+    if (deadlineRanges.length > 0 && deadlineRanges[0] !== '' && !deadline_from) {
         const today = new Date();
         const range = deadlineRanges[0];
 
@@ -793,9 +802,9 @@ async function exportToExcel(event) {
     let date_from = document.getElementById('search-date-from').value || null;
     let date_to = document.getElementById('search-date-to').value || null;
 
-    // Check if any date range checkbox is selected
+    // Check if any date range radio button is selected
     const dateRanges = getCheckedValues('date-range');
-    if (dateRanges.length > 0 && !date_from) {
+    if (dateRanges.length > 0 && dateRanges[0] !== '' && !date_from) {
         const today = new Date();
         const range = dateRanges[0];
 

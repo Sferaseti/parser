@@ -186,10 +186,11 @@
                                     </div>
                                 </div>
                                 <div class="checkbox-list" style="margin-top: 15px;">
-                                    <label><input type="checkbox" name="date-range" value="today"> Сегодня</label>
-                                    <label><input type="checkbox" name="date-range" value="week"> Последние 7 дней</label>
-                                    <label><input type="checkbox" name="date-range" value="month"> Последние 30 дней</label>
-                                    <label><input type="checkbox" name="date-range" value="quarter"> Последние 90 дней</label>
+                                    <label><input type="radio" name="date-range" value=""> Все даты</label>
+                                    <label><input type="radio" name="date-range" value="today"> Сегодня</label>
+                                    <label><input type="radio" name="date-range" value="week"> Последние 7 дней</label>
+                                    <label><input type="radio" name="date-range" value="month"> Последние 30 дней</label>
+                                    <label><input type="radio" name="date-range" value="quarter"> Последние 90 дней</label>
                                 </div>
                             </div>
                         </div>
@@ -212,9 +213,10 @@
                                     </div>
                                 </div>
                                 <div class="checkbox-list" style="margin-top: 15px;">
-                                    <label><input type="checkbox" name="deadline-range" value="week"> Следующие 7 дней</label>
-                                    <label><input type="checkbox" name="deadline-range" value="month"> Следующие 30 дней</label>
-                                    <label><input type="checkbox" name="deadline-range" value="quarter"> Следующие 90 дней</label>
+                                    <label><input type="radio" name="deadline-range" value=""> Все дедлайны</label>
+                                    <label><input type="radio" name="deadline-range" value="week"> Следующие 7 дней</label>
+                                    <label><input type="radio" name="deadline-range" value="month"> Следующие 30 дней</label>
+                                    <label><input type="radio" name="deadline-range" value="quarter"> Следующие 90 дней</label>
                                 </div>
                             </div>
                         </div>
@@ -471,6 +473,6 @@
         </footer>
     </div>
 
-    <script src="/static/js/app.js?v=10"></script>
+    <script src="/static/js/app.js?v=11"></script>
 </body>
 </html>
