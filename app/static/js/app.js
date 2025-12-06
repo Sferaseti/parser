@@ -475,14 +475,17 @@ async function searchTenders(event) {
             const weekAgo = new Date(today);
             weekAgo.setDate(today.getDate() - 7);
             date_from = weekAgo.toISOString().split('T')[0];
+            date_to = today.toISOString().split('T')[0];  // До сегодняшнего дня
         } else if (range === 'month') {
             const monthAgo = new Date(today);
             monthAgo.setDate(today.getDate() - 30);
             date_from = monthAgo.toISOString().split('T')[0];
+            date_to = today.toISOString().split('T')[0];  // До сегодняшнего дня
         } else if (range === 'quarter') {
             const quarterAgo = new Date(today);
             quarterAgo.setDate(today.getDate() - 90);
             date_from = quarterAgo.toISOString().split('T')[0];
+            date_to = today.toISOString().split('T')[0];  // До сегодняшнего дня
         }
     }
 
@@ -573,8 +576,9 @@ async function searchTenders(event) {
             // Store results
             allSearchResults = result.results || [];
 
-            // Render results directly (titles are already multilingual from API)
-            renderSearchResults(result, false);
+            // Render results - show "Load More" if we got exactly 100 results (might be more)
+            const hasMore = result.results.length === 100;
+            renderSearchResults(result, hasMore);
         } else {
             const error = await response.json();
             resultsContainer.innerHTML = `<p class="error">Ошибка поиска: ${error.detail}</p>`;
@@ -643,7 +647,9 @@ async function loadMoreTenders() {
             // Append new results
             if (result.results && result.results.length > 0) {
                 allSearchResults = allSearchResults.concat(result.results);
-                renderSearchResults({ results: allSearchResults, message: `Найдено ${allSearchResults.length} тендеров` }, true);
+                // If got less than 100, means no more results
+                const hasMore = result.results.length === 100;
+                renderSearchResults({ results: allSearchResults, message: `Найдено ${allSearchResults.length} тендеров` }, hasMore);
             } else {
                 // No more results
                 if (loadMoreBtn) {
@@ -884,8 +890,18 @@ function renderSearchResults(result, hasMore = true) {
         return;
     }
 
+    // Calculate result info
+    const showingCount = result.results.length;
+    const totalInfo = hasMore ? `${showingCount}+ (есть еще)` : `${showingCount}`;
+
     const html = `
-        <h3>${result.message}</h3>
+        <div style="background: #e3f2fd; padding: 15px; border-radius: 8px; margin-bottom: 20px; border-left: 4px solid #2196f3;">
+            <h3 style="margin: 0 0 5px 0; color: #1976d2;">📊 Результаты поиска</h3>
+            <p style="margin: 0; font-size: 16px;">
+                <strong>Показано тендеров:</strong> ${totalInfo}
+                ${hasMore ? '<br><small style="color: #666;">💡 Нажмите "Загрузить еще" для просмотра следующих результатов</small>' : ''}
+            </p>
+        </div>
         <div class="tender-results">
             ${result.results.map(tender => `
                 <div class="tender-card">

@@ -250,8 +250,10 @@
                 </div>
 
                 <div id="subscriptions-section" class="section">
-                    <h2>Ваши подписки</h2>
-                    <button class="btn-primary" onclick="showAddSubscription()">+ Добавить новую подписку</button>
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+                        <h2 style="margin: 0;">Ваши подписки</h2>
+                        <button class="btn-primary" onclick="showAddSubscription()">+ Добавить новую подписку</button>
+                    </div>
                     <div id="subscriptions-list"></div>
                 </div>
 
@@ -454,7 +456,8 @@
                     </div>
                 </div>
 
-                <div class="section">
+                <!-- API Documentation - Hidden -->
+                <div class="section" style="display:none;">
                     <h2>Документация API</h2>
                     <p>Просмотреть интерактивную документацию API:</p>
                     <a href="/docs" target="_blank" class="btn-secondary">OpenAPI документация</a>
@@ -467,6 +470,6 @@
         </footer>
     </div>
 
-    <script src="/static/js/app.js?v=8"></script>
+    <script src="/static/js/app.js?v=9"></script>
 </body>
 </html>
