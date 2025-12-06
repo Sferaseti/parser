@@ -135,6 +135,18 @@ async def root(request: Request):
     return templates.TemplateResponse("index.html", {"request": request})
 
 
+@app.get("/subscriptions")
+async def subscriptions_page(request: Request):
+    """Subscriptions page"""
+    return templates.TemplateResponse("subscriptions.html", {"request": request})
+
+
+@app.get("/admin")
+async def admin_page(request: Request):
+    """Admin page - redirects to main page (admin section shown there)"""
+    return templates.TemplateResponse("index.html", {"request": request})
+
+
 @app.get("/health")
 async def health_check():
     """Health check endpoint"""

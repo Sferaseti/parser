@@ -139,6 +139,18 @@ async function loadApp() {
             currentUser = await response.json();
             document.getElementById('user-email').textContent = currentUser.email;
 
+            // Show navigation menu
+            const navMenu = document.getElementById('main-nav');
+            if (navMenu) {
+                navMenu.style.display = 'flex';
+
+                // Show admin link if user is admin
+                if (currentUser.is_admin) {
+                    const adminNavLink = document.getElementById('admin-nav-link');
+                    if (adminNavLink) adminNavLink.style.display = 'block';
+                }
+            }
+
             // Show admin badge if user is admin
             if (currentUser.is_admin) {
                 document.getElementById('user-email').innerHTML = `${currentUser.email} <span style="background: #e74c3c; color: white; padding: 2px 8px; border-radius: 3px; font-size: 0.8em; margin-left: 5px;">👑 ADMIN</span>`;
@@ -150,21 +162,22 @@ async function loadApp() {
             const subscriptionsSection = document.getElementById('subscriptions-section');
 
             if (currentUser.is_admin) {
-                // Admin: show admin panel, hide search and subscriptions
+                // Admin: show admin panel, hide search
                 if (adminSection) adminSection.style.display = 'block';
                 if (searchSection) searchSection.style.display = 'none';
-                if (subscriptionsSection) subscriptionsSection.style.display = 'none';
 
                 await loadAdminStats();
                 await loadEmailSettings();
                 await loadUsers();
             } else {
-                // Regular user: hide admin panel, show search and subscriptions
+                // Regular user: hide admin panel, show search
                 if (adminSection) adminSection.style.display = 'none';
                 if (searchSection) searchSection.style.display = 'block';
-                if (subscriptionsSection) subscriptionsSection.style.display = 'block';
 
-                await loadSubscriptions();
+                // Load subscriptions only if on subscriptions page
+                if (subscriptionsSection) {
+                    await loadSubscriptions();
+                }
             }
 
             document.getElementById('auth-section').style.display = 'none';
