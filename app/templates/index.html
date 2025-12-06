@@ -322,6 +322,40 @@
                     </form>
                 </div>
 
+                <!-- Admin Section (only visible for admins) -->
+                <div id="admin-section" class="section" style="display:none;">
+                    <h2 style="color: #e74c3c;">👑 Администрирование</h2>
+
+                    <div id="admin-stats" style="margin-bottom: 30px;">
+                        <p>Загрузка статистики...</p>
+                    </div>
+
+                    <div style="background: #fff3cd; border: 2px solid #ffc107; padding: 15px; border-radius: 8px; margin-bottom: 20px;">
+                        <h3 style="margin-top: 0; color: #856404;">⚙️ Управление уведомлениями</h3>
+                        <p style="margin-bottom: 15px;">Отправьте email уведомления пользователям об их подписках</p>
+
+                        <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+                            <button class="btn-primary" onclick="sendNotificationsToAll()" style="background: #e74c3c;">
+                                📧 Отправить уведомления всем
+                            </button>
+                            <button class="btn-secondary" onclick="sendTestEmail()">
+                                🧪 Отправить тестовое письмо
+                            </button>
+                        </div>
+
+                        <div id="admin-result" style="margin-top: 15px;"></div>
+                    </div>
+
+                    <div style="background: #e8f4f8; border: 2px solid #17a2b8; padding: 15px; border-radius: 8px;">
+                        <h3 style="margin-top: 0; color: #0c5460;">ℹ️ Информация</h3>
+                        <ul style="margin: 0; padding-left: 20px;">
+                            <li>Автоматическая проверка тендеров: каждый час</li>
+                            <li>Email отправляются только для новых тендеров</li>
+                            <li>История отправок сохраняется в базе данных</li>
+                        </ul>
+                    </div>
+                </div>
+
                 <div class="section">
                     <h2>Документация API</h2>
                     <p>Просмотреть интерактивную документацию API:</p>

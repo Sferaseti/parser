@@ -133,9 +133,26 @@ async function loadApp() {
         if (response.ok) {
             currentUser = await response.json();
             document.getElementById('user-email').textContent = currentUser.email;
+
+            // Show admin badge if user is admin
+            if (currentUser.is_admin) {
+                document.getElementById('user-email').innerHTML = `${currentUser.email} <span style="background: #e74c3c; color: white; padding: 2px 8px; border-radius: 3px; font-size: 0.8em; margin-left: 5px;">👑 ADMIN</span>`;
+            }
+
+            // Show/hide admin section
+            const adminSection = document.getElementById('admin-section');
+            if (adminSection) {
+                adminSection.style.display = currentUser.is_admin ? 'block' : 'none';
+            }
+
             document.getElementById('auth-section').style.display = 'none';
             document.getElementById('app-section').style.display = 'block';
             await loadSubscriptions();
+
+            // Load admin stats if user is admin
+            if (currentUser.is_admin) {
+                await loadAdminStats();
+            }
         }
     } catch (error) {
         console.error('Failed to load app:', error);
@@ -864,4 +881,115 @@ function renderSearchResults(result) {
     `;
 
     container.innerHTML = html;
+}
+
+// Admin Functions
+async function sendNotificationsToAll() {
+    if (!confirm('Отправить email уведомления всем активным подпискам?')) {
+        return;
+    }
+
+    const resultDiv = document.getElementById('admin-result');
+    resultDiv.innerHTML = '<p style="color: #667eea;">📧 Отправка уведомлений...</p>';
+
+    try {
+        const response = await fetch('/api/admin/send-notifications', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${authToken}`
+            },
+            body: JSON.stringify({
+                test_mode: false
+            })
+        });
+
+        if (response.ok) {
+            const result = await response.json();
+            resultDiv.innerHTML = `
+                <div style="background: #d4edda; color: #155724; padding: 15px; border-radius: 5px; margin-top: 10px;">
+                    <h4>✅ Уведомления отправлены!</h4>
+                    <p><strong>Всего отправлено:</strong> ${result.total_sent}</p>
+                    <p><strong>Ошибок:</strong> ${result.total_failed}</p>
+                </div>
+            `;
+        } else {
+            const error = await response.json();
+            resultDiv.innerHTML = `<p style="color: #e74c3c;">❌ Ошибка: ${error.detail}</p>`;
+        }
+    } catch (error) {
+        resultDiv.innerHTML = `<p style="color: #e74c3c;">❌ Ошибка отправки: ${error.message}</p>`;
+    }
+}
+
+async function sendTestEmail() {
+    const email = prompt('Введите email для тестового письма:', currentUser.email);
+    if (!email) return;
+
+    const resultDiv = document.getElementById('admin-result');
+    resultDiv.innerHTML = '<p style="color: #667eea;">📧 Отправка тестового письма...</p>';
+
+    try {
+        const response = await fetch('/api/admin/test-email', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${authToken}`
+            },
+            body: JSON.stringify({
+                email: email,
+                subscription_name: 'Тестовая подписка',
+                tender_count: 3
+            })
+        });
+
+        if (response.ok) {
+            const result = await response.json();
+            resultDiv.innerHTML = `
+                <div style="background: #d4edda; color: #155724; padding: 15px; border-radius: 5px; margin-top: 10px;">
+                    <h4>✅ ${result.message}</h4>
+                    <p>Отправлено ${result.tender_count} тестовых тендеров</p>
+                </div>
+            `;
+        } else {
+            const error = await response.json();
+            resultDiv.innerHTML = `<p style="color: #e74c3c;">❌ Ошибка: ${error.detail}</p>`;
+        }
+    } catch (error) {
+        resultDiv.innerHTML = `<p style="color: #e74c3c;">❌ Ошибка отправки: ${error.message}</p>`;
+    }
+}
+
+async function loadAdminStats() {
+    try {
+        const response = await fetch('/api/admin/subscriptions-summary', {
+            headers: {'Authorization': `Bearer ${authToken}`}
+        });
+
+        if (response.ok) {
+            const stats = await response.json();
+            document.getElementById('admin-stats').innerHTML = `
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px; margin-top: 15px;">
+                    <div style="background: #667eea; color: white; padding: 15px; border-radius: 8px;">
+                        <h3 style="margin: 0 0 5px 0; font-size: 2em;">${stats.total_subscriptions}</h3>
+                        <p style="margin: 0; opacity: 0.9;">Всего подписок</p>
+                    </div>
+                    <div style="background: #27ae60; color: white; padding: 15px; border-radius: 8px;">
+                        <h3 style="margin: 0 0 5px 0; font-size: 2em;">${stats.active_subscriptions}</h3>
+                        <p style="margin: 0; opacity: 0.9;">Активных</p>
+                    </div>
+                    <div style="background: #3498db; color: white; padding: 15px; border-radius: 8px;">
+                        <h3 style="margin: 0 0 5px 0; font-size: 2em;">${stats.email_notifications_enabled}</h3>
+                        <p style="margin: 0; opacity: 0.9;">Email уведомления</p>
+                    </div>
+                    <div style="background: #9b59b6; color: white; padding: 15px; border-radius: 8px;">
+                        <h3 style="margin: 0 0 5px 0; font-size: 2em;">${stats.telegram_notifications_enabled}</h3>
+                        <p style="margin: 0; opacity: 0.9;">Telegram уведомления</p>
+                    </div>
+                </div>
+            `;
+        }
+    } catch (error) {
+        console.error('Failed to load admin stats:', error);
+    }
 }
