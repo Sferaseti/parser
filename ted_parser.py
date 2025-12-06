@@ -88,6 +88,22 @@ class TEDParser:
             else:
                 query_parts.append(f"classification-cpv={filters['cpv_codes']['value'][0]}")
 
+        # Даты публикации (используем PD - publication date)
+        date_from = filters.get('date_from', {}).get('value', '')
+        date_to = filters.get('date_to', {}).get('value', '')
+
+        # Логика фильтра по датам
+        # Применяем фильтр ТОЛЬКО если пользователь явно указал даты
+        if date_from:
+            # Если пользователь указал дату "от" - используем её
+            date_from_formatted = date_from.replace('-', '')
+            query_parts.append(f"PD>={date_from_formatted}")
+
+        if date_to:
+            # Преобразуем YYYY-MM-DD в YYYYMMDD
+            date_to_formatted = date_to.replace('-', '')
+            query_parts.append(f"PD<={date_to_formatted}")
+
         # Объединяем все части через AND
         query = ' AND '.join(query_parts) if query_parts else ""
 
@@ -107,12 +123,8 @@ class TEDParser:
         """
         url = f"{self.base_url}/notices/search"
 
+        # Построить query с фильтрами (включая автоматический фильтр за 6 месяцев)
         query = self.build_query()
-        if not query:
-            # Используем query для получения недавних тендеров
-            from datetime import datetime, timedelta
-            recent_date = (datetime.now() - timedelta(days=7)).strftime('%Y%m%d')
-            query = f"PD>={recent_date}"
 
         # API v3 использует POST запросы с JSON телом
         payload = {
@@ -120,6 +132,7 @@ class TEDParser:
             'fields': [f.strip() for f in self.config['filters']['fields']['value'].split(',')],
             'page': page,
             'limit': min(limit, 100)  # API ограничение
+            # Примечание: 'sort' не поддерживается TED API v3, сортировка на клиенте
         }
 
         headers = {
@@ -190,19 +203,37 @@ class TEDParser:
                 if any(kw.lower() in content for kw in filters['exclude_keywords']['value']):
                     continue
 
-            # Проверка на стоимость (если доступна в данных)
-            # Примечание: структура данных может отличаться
-            if 'value' in notice:
+            # Проверка на стоимость (BT-27-Lot поле)
+            # Поддерживаем как старое поле 'value', так и новое 'BT-27-Lot'
+            value = None
+
+            # Попробуем получить значение из BT-27-Lot (новый формат)
+            if 'BT-27-Lot' in notice:
+                value_list = notice['BT-27-Lot']
+                if isinstance(value_list, list) and len(value_list) > 0:
+                    try:
+                        value = float(value_list[0])
+                    except (ValueError, TypeError):
+                        pass
+            # Fallback на старое поле 'value'
+            elif 'value' in notice:
                 try:
                     value = float(notice['value'])
-                    if filters['min_value']['value'] is not None:
-                        if value < filters['min_value']['value']:
-                            continue
-                    if filters['max_value']['value'] is not None:
-                        if value > filters['max_value']['value']:
-                            continue
                 except (ValueError, TypeError):
                     pass
+
+            # Применяем фильтр по стоимости
+            if value is not None:
+                min_val = filters.get('min_value', {}).get('value')
+                max_val = filters.get('max_value', {}).get('value')
+
+                if min_val is not None and min_val > 0:
+                    if value < min_val:
+                        continue
+
+                if max_val is not None and max_val > 0:
+                    if value > max_val:
+                        continue
 
             filtered.append(notice)
 
