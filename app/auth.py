@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 
 from .database import get_db
 from .models import User
+SUPPORT_EMAIL = "office@eutends.com"
 
 # Security configuration
 SECRET_KEY = "your-secret-key-change-in-production"  # Change this!
@@ -73,5 +74,13 @@ def get_current_user(
 def get_current_active_user(current_user: User = Depends(get_current_user)) -> User:
     """Get current active user"""
     if not current_user.is_active:
-        raise HTTPException(status_code=400, detail="Inactive user")
+        lang = (getattr(current_user, "preferred_language", None) or "en").lower()
+        if not current_user.is_admin and not getattr(current_user, "trial_unlocked", False):
+            detail = (
+                f"Пробный период 3 дня завершён. Доступ временно заблокирован. Напишите в поддержку: {SUPPORT_EMAIL}"
+                if lang.startswith("ru")
+                else f"Your 3-day trial has expired. Access is temporarily blocked. Contact support: {SUPPORT_EMAIL}"
+            )
+            raise HTTPException(status_code=403, detail=detail)
+        raise HTTPException(status_code=400, detail="Пользователь деактивирован" if lang.startswith("ru") else "Inactive user")
     return current_user

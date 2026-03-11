@@ -35,6 +35,11 @@ class SearchRequest(BaseModel):
     date_to: Optional[str] = None    # Format: YYYY-MM-DD
     deadline_from: Optional[str] = None  # Format: YYYY-MM-DD
     deadline_to: Optional[str] = None    # Format: YYYY-MM-DD
+    lang: Optional[str] = "en"
+    procurement_level: Optional[str] = None  # national | regional | private
+    participation_format: Optional[List[str]] = None  # ['solo','consortium','subcontract']
+    doc_languages: Optional[List[str]] = None  # e.g., ['ENG','DEU','RUS']
+    nature_of_contract: Optional[List[str]] = None  # ['goods','services','works','rd']
     page: int = 1
     limit: int = 100
 
@@ -66,6 +71,11 @@ def search_tenders(
     """
 
     try:
+        # Sensible default: last 30 days when dates are not provided
+        if not search_req.date_from and not search_req.date_to:
+            from datetime import date, timedelta
+            search_req.date_from = (date.today() - timedelta(days=30)).strftime('%Y-%m-%d')
+
         # Build search configuration
         config = {
             "filters": {
@@ -79,10 +89,15 @@ def search_tenders(
                 "fields": {
                     # Используем только проверенные поля, которые точно возвращает TED API
                     # links объект приходит автоматически и содержит PDF/HTML ссылки
-                    "value": "ND,PD,publication-number,notice-title,buyer-name,form-type,organisation-country-buyer,place-of-performance-country-lot,deadline-receipt-tender-date-lot,description-lot,description-proc,BT-27-Lot,BT-27-Lot-Currency"
+                    "value": "ND,PD,publication-number,notice-title,buyer-name,form-type,organisation-country-buyer,place-of-performance-country-lot,deadline-receipt-tender-date-lot,description-lot,description-proc,BT-27-Lot,BT-27-Lot-Currency,classification-cpv,links"
                 },
                 "date_from": {"value": search_req.date_from or ""},
-                "date_to": {"value": search_req.date_to or ""}
+                "date_to": {"value": search_req.date_to or ""},
+                # Дополнительные фильтры (применяются на клиенте эвристически)
+                "procurement_level": {"value": search_req.procurement_level or ""},
+                "participation_format": {"value": (search_req.participation_format or [])},
+                "doc_languages": {"value": (search_req.doc_languages or [])},
+                "nature_of_contract": {"value": (search_req.nature_of_contract or [])}
             },
             "api": {
                 "base_url": "https://api.ted.europa.eu/v3",
@@ -94,16 +109,33 @@ def search_tenders(
         # Initialize parser with config
         parser = TEDParser(config_dict=config)
 
-        # Perform search with pagination
-        search_response = parser.search_notices(page=search_req.page, limit=search_req.limit)
+        # Fetch multiple pages to ensure we get recent results
+        # TED API doesn't support sorting, so we need to fetch multiple pages and sort client-side
+        all_results = []
+        api_page = 1
+        max_api_pages = 10  # Fetch up to 1000 results (10 pages × 100)
 
-        # Extract results from response
-        if not search_response or 'notices' not in search_response:
-            results = []
-        else:
+        while api_page <= max_api_pages:
+            search_response = parser.search_notices(page=api_page, limit=100)
+
+            if not search_response or 'notices' not in search_response:
+                break
+
             notices = search_response['notices']
+            if not notices:
+                break
+
             # Apply additional filtering (keywords, min_value, max_value)
-            results = parser.filter_notices(notices)
+            filtered = parser.filter_notices(notices)
+            all_results.extend(filtered)
+
+            # If we got less than 100 results, there are no more pages
+            if len(notices) < 100:
+                break
+
+            api_page += 1
+
+        results = all_results
 
         # Format results
         tenders = []
@@ -138,6 +170,65 @@ def search_tenders(
 
                 return str(field_data) if field_data else None
 
+            # Helper: classify procurement level (heuristics on buyer_name)
+            def classify_procurement_level(name: Optional[str]) -> str:
+                if not name:
+                    return 'unknown'
+                n = name.lower()
+                nat_kw = ['ministry', 'government', 'state', 'federal', 'ministerstvo', 'ministerium', 'ministero']
+                reg_kw = ['municipality', 'city', 'council', 'region', 'county', 'comune', 'gmina', 'prefecture']
+                priv_kw = ['ltd', 'llc', 'gmbh', 's.p.a', 'sp. z o.o', 'sarl', 'bv', 'oy', 'as', 'ag', 'sa']
+                if any(k in n for k in nat_kw):
+                    return 'national'
+                if any(k in n for k in reg_kw):
+                    return 'regional'
+                if any(k in n for k in priv_kw):
+                    return 'private'
+                return 'unknown'
+
+            # Helper: detect participation formats by keywords
+            def detect_participation(description_text: Optional[str]) -> List[str]:
+                if not description_text:
+                    return ['solo']
+                d = description_text.lower()
+                res = []
+                if any(k in d for k in ['consortium', 'joint venture', 'partnership', 'consorcio', 'konsorcjum']):
+                    res.append('consortium')
+                if any(k in d for k in ['subcontract', 'subcontracting', 'sub-contractor', 'subcontractor']):
+                    res.append('subcontract')
+                if not res:
+                    res.append('solo')
+                return res
+
+            # Helper: extract documentation languages from links maps
+            def extract_doc_languages(pdf_links: dict, html_links: dict) -> List[str]:
+                langs = set()
+                for d in (pdf_links or {}), (html_links or {}):
+                    if isinstance(d, dict):
+                        for k in d.keys():
+                            langs.add(str(k).upper())
+                return sorted(list(langs))
+
+            # Helper: classify nature by CPV top-level
+            def classify_nature_by_cpv(cpv_list: List[str]) -> List[str]:
+                res = set()
+                for cpv in cpv_list or []:
+                    if not cpv or len(cpv) < 2:
+                        continue
+                    try:
+                        prefix = int(str(cpv)[:2])
+                    except ValueError:
+                        continue
+                    if str(cpv).startswith('45'):
+                        res.add('works')
+                    elif str(cpv).startswith('73'):
+                        res.add('rd')
+                    elif 30 <= prefix <= 39 or prefix in [3, 9, 22, 24, 48]:
+                        res.add('goods')
+                    else:
+                        res.add('services')
+                return sorted(list(res)) if res else ['unknown']
+
             pub_number = tender.get('publication-number', '')
             notice_id = pub_number or tender.get('ND', 'N/A')
 
@@ -168,8 +259,8 @@ def search_tenders(
                 pdf_links = links.get('pdf', {})
                 if isinstance(pdf_links, dict):
                     all_pdf_links = pdf_links
-                    # Приоритет: Русский -> Английский -> Польский -> любой
-                    for lang in ['RUS', 'ENG', 'POL', 'DEU']:
+                    # Приоритет: Английский -> Немецкий -> Французский -> Испанский -> Итальянский -> Польский -> любой
+                    for lang in ['ENG', 'DEU', 'FRA', 'SPA', 'ITA', 'POL']:
                         if lang in pdf_links:
                             pdf_url = pdf_links[lang]
                             break
@@ -181,8 +272,8 @@ def search_tenders(
                 html_links = links.get('html', {})
                 if isinstance(html_links, dict):
                     all_html_links = html_links
-                    # Приоритет: Русский -> Английский -> Польский -> любой
-                    for lang in ['RUS', 'ENG', 'POL', 'DEU']:
+                    # Приоритет: Английский -> Немецкий -> Французский -> Испанский -> Итальянский -> Польский -> любой
+                    for lang in ['ENG', 'DEU', 'FRA', 'SPA', 'ITA', 'POL']:
                         if lang in html_links:
                             html_url = html_links[lang]
                             break
@@ -221,18 +312,64 @@ def search_tenders(
             value_list = tender.get('BT-27-Lot', [])
             currency_list = tender.get('BT-27-Lot-Currency', [])
 
-            estimated_value = None
-            currency = None
-
-            if isinstance(value_list, list) and len(value_list) > 0:
-                # Берем первое (максимальное) значение
+            def _to_float(x):
                 try:
-                    estimated_value = float(value_list[0])
-                except (ValueError, TypeError):
-                    estimated_value = None
+                    if x is None:
+                        return None
+                    if isinstance(x, (int, float)):
+                        return float(x)
+                    if isinstance(x, str):
+                        s = x.replace(' ', '').replace('\u00a0', '')
+                        # normalize decimal comma to dot
+                        if ',' in s and s.count(',') == 1 and '.' not in s:
+                            s = s.replace(',', '.')
+                        # keep only digits, dot and minus
+                        import re
+                        s = re.sub(r'[^0-9\.\-]', '', s)
+                        return float(s) if s else None
+                    if isinstance(x, dict):
+                        # common patterns: {'value': '12345'} or {'amount': '...'}
+                        for k in ('value', 'amount', 'val'):
+                            if k in x:
+                                return _to_float(x[k])
+                        # try first dict value
+                        for v in x.values():
+                            fv = _to_float(v)
+                            if fv is not None:
+                                return fv
+                        return None
+                    return None
+                except Exception:
+                    return None
 
+            estimated_value = None
+            if isinstance(value_list, list) and value_list:
+                # choose the maximum numeric found in the list
+                parsed = [v for v in (_to_float(item) for item in value_list) if v is not None]
+                if parsed:
+                    estimated_value = max(parsed)
+
+            currency = None
             if isinstance(currency_list, list) and len(currency_list) > 0:
-                currency = currency_list[0]
+                cur0 = currency_list[0]
+                if isinstance(cur0, dict):
+                    currency = cur0.get('value') or next(iter(cur0.values()), None)
+                else:
+                    currency = cur0
+
+            # Extract CPV codes (can be classification-cpv or PC)
+            cpv_codes = []
+            raw_cpv = tender.get('classification-cpv', []) or tender.get('PC', [])
+            if isinstance(raw_cpv, list):
+                cpv_codes = [str(x) for x in raw_cpv if isinstance(x, (str, int))]
+            elif isinstance(raw_cpv, str):
+                cpv_codes = [raw_cpv]
+
+            # Derived attributes
+            procurement_level = classify_procurement_level(buyer_name)
+            participation = detect_participation(description or '')
+            doc_langs = extract_doc_languages(all_pdf_links, all_html_links)
+            nature = classify_nature_by_cpv(cpv_codes)
 
             tenders.append({
                 "notice_id": notice_id,
@@ -246,11 +383,16 @@ def search_tenders(
                 "estimated_value": estimated_value,  # Оценочная стоимость
                 "currency": currency,  # Валюта
                 "form_type": form_type,
+                "cpv_codes": cpv_codes,
                 "pdf_url": pdf_url,
                 "html_url": html_url,
                 "all_pdf_links": all_pdf_links,  # Все PDF ссылки на разных языках
                 "all_html_links": all_html_links,  # Все HTML ссылки на разных языках
-                "url": html_url  # Основная ссылка для совместимости
+                "url": html_url,  # Основная ссылка для совместимости
+                "procurement_level": procurement_level,
+                "participation_format": participation,
+                "doc_languages": doc_langs,
+                "nature_of_contract": nature
             })
 
         # Sort by publication date (newest first) - показываем самые свежие тендеры первыми
@@ -274,13 +416,92 @@ def search_tenders(
             except:
                 return datetime(1900, 1, 1)
 
+        # Apply date range filter (server-side safeguard)
+        if search_req.date_from or search_req.date_to:
+            from datetime import datetime
+            df = None
+            dt = None
+            try:
+                if search_req.date_from:
+                    df = datetime.strptime(search_req.date_from, '%Y-%m-%d')
+                if search_req.date_to:
+                    dt = datetime.strptime(search_req.date_to, '%Y-%m-%d')
+            except Exception:
+                df = dt = None
+
+            def within_range(t):
+                pub = t.get('publication_date')
+                if not pub or pub == 'N/A':
+                    return False
+                try:
+                    if 'T' in pub:
+                        pubd = datetime.strptime(pub.split('T')[0], '%Y-%m-%d')
+                    elif '+' in pub:
+                        pubd = datetime.strptime(pub.split('+')[0], '%Y-%m-%d')
+                    else:
+                        pubd = datetime.strptime(pub, '%Y-%m-%d')
+                except Exception:
+                    return False
+                if df and pubd < df:
+                    return False
+                if dt and pubd > dt:
+                    return False
+                return True
+
+            tenders = [t for t in tenders if within_range(t)]
+
         # Сортируем по дате: самые свежие (новые даты) первыми
         tenders.sort(key=get_sort_key, reverse=True)
 
+        # Apply new server-side filters (heuristics)
+        def passes_additional_filters(t: dict) -> bool:
+            # Budget range filter
+            if search_req.min_value is not None:
+                ev = t.get('estimated_value')
+                if ev is None or ev < (search_req.min_value or 0):
+                    return False
+            if search_req.max_value is not None and search_req.max_value > 0:
+                ev = t.get('estimated_value')
+                # если нет значения бюджета, исключаем из результатов при заданном верхнем пороге
+                if ev is None or ev > search_req.max_value:
+                    return False
+            # Procurement level
+            if search_req.procurement_level:
+                if t.get('procurement_level') != search_req.procurement_level:
+                    return False
+            # Participation format
+            if search_req.participation_format:
+                req_set = set(search_req.participation_format)
+                if not req_set.intersection(set(t.get('participation_format', []))):
+                    return False
+            # Documentation languages
+            if search_req.doc_languages:
+                req_langs = set([s.upper() for s in search_req.doc_languages])
+                tender_langs = set([s.upper() for s in t.get('doc_languages', [])])
+                if not req_langs.intersection(tender_langs):
+                    return False
+            # Nature of contract
+            if search_req.nature_of_contract:
+                req_nature = set(search_req.nature_of_contract)
+                if not req_nature.intersection(set(t.get('nature_of_contract', []))):
+                    return False
+            return True
+
+        tenders = [t for t in tenders if passes_additional_filters(t)]
+
+        # Client-side pagination after sorting
+        total_results = len(tenders)
+        start_idx = (search_req.page - 1) * search_req.limit
+        end_idx = start_idx + search_req.limit
+        paginated_tenders = tenders[start_idx:end_idx]
+
         return {
-            "total": len(tenders),
-            "results": tenders,
-            "message": f"Found {len(tenders)} tenders matching your criteria"
+            "total": total_results,
+            "results": paginated_tenders,
+            "page": search_req.page,
+            "limit": search_req.limit,
+            "total_pages": (total_results + search_req.limit - 1) // search_req.limit,
+            "message": f"Found {total_results} tenders matching your criteria (showing page {search_req.page})"
         }
 
     except Exception as e:
@@ -301,6 +522,10 @@ async def export_to_excel(
     Returns Excel file with all matching tenders (not limited to 100)
     """
     try:
+        # Sensible default for export as well (last 30 days)
+        if not search_req.date_from and not search_req.date_to:
+            from datetime import date, timedelta
+            search_req.date_from = (date.today() - timedelta(days=30)).strftime('%Y-%m-%d')
         # Build search configuration (same as regular search)
         config = {
             "filters": {
@@ -312,7 +537,7 @@ async def export_to_excel(
                 "min_value": {"value": search_req.min_value or 0},
                 "max_value": {"value": search_req.max_value or 0},
                 "fields": {
-                    "value": "ND,PD,publication-number,notice-title,buyer-name,form-type,organisation-country-buyer,place-of-performance-country-lot,deadline-receipt-tender-date-lot,description-lot,description-proc,BT-27-Lot,BT-27-Lot-Currency"
+                    "value": "ND,PD,publication-number,notice-title,buyer-name,form-type,organisation-country-buyer,place-of-performance-country-lot,deadline-receipt-tender-date-lot,description-lot,description-proc,BT-27-Lot,BT-27-Lot-Currency,classification-cpv,links"
                 },
                 "date_from": {"value": search_req.date_from or ""},
                 "date_to": {"value": search_req.date_to or ""}
@@ -398,17 +623,45 @@ async def export_to_excel(
                 value_list = tender.get('BT-27-Lot', [])
                 currency_list = tender.get('BT-27-Lot-Currency', [])
 
-                estimated_value = None
-                currency = None
-
-                if isinstance(value_list, list) and len(value_list) > 0:
+                def _to_float(x):
                     try:
-                        estimated_value = float(value_list[0])
-                    except (ValueError, TypeError):
-                        estimated_value = None
+                        if x is None:
+                            return None
+                        if isinstance(x, (int, float)):
+                            return float(x)
+                        if isinstance(x, str):
+                            s = x.replace(' ', '').replace('\u00a0', '')
+                            if ',' in s and s.count(',') == 1 and '.' not in s:
+                                s = s.replace(',', '.')
+                            import re
+                            s = re.sub(r'[^0-9\.\-]', '', s)
+                            return float(s) if s else None
+                        if isinstance(x, dict):
+                            for k in ('value', 'amount', 'val'):
+                                if k in x:
+                                    return _to_float(x[k])
+                            for v in x.values():
+                                fv = _to_float(v)
+                                if fv is not None:
+                                    return fv
+                            return None
+                        return None
+                    except Exception:
+                        return None
 
+                estimated_value = None
+                if isinstance(value_list, list) and value_list:
+                    parsed = [v for v in (_to_float(item) for item in value_list) if v is not None]
+                    if parsed:
+                        estimated_value = max(parsed)
+
+                currency = None
                 if isinstance(currency_list, list) and len(currency_list) > 0:
-                    currency = currency_list[0]
+                    cur0 = currency_list[0]
+                    if isinstance(cur0, dict):
+                        currency = cur0.get('value') or next(iter(cur0.values()), None)
+                    else:
+                        currency = cur0
 
                 # Extract URLs from links
                 links = tender.get('links', {})
@@ -418,7 +671,7 @@ async def export_to_excel(
                 if isinstance(links, dict):
                     html_links = links.get('html', {})
                     if isinstance(html_links, dict):
-                        for lang in ['RUS', 'ENG', 'POL', 'DEU']:
+                        for lang in ['ENG','DEU','FRA','SPA','ITA','POL']:
                             if lang in html_links:
                                 html_url = html_links[lang]
                                 break
@@ -427,7 +680,7 @@ async def export_to_excel(
 
                     pdf_links = links.get('pdf', {})
                     if isinstance(pdf_links, dict):
-                        for lang in ['RUS', 'ENG', 'POL', 'DEU']:
+                        for lang in ['ENG','DEU','FRA','SPA','ITA','POL']:
                             if lang in pdf_links:
                                 pdf_url = pdf_links[lang]
                                 break
@@ -455,6 +708,52 @@ async def export_to_excel(
                 break
 
             page += 1
+
+        # Apply budget filter for export as well
+        if search_req.min_value is not None or (search_req.max_value is not None and search_req.max_value > 0):
+            def v_ok(v):
+                if v is None:
+                    return False
+                if search_req.min_value is not None and v < (search_req.min_value or 0):
+                    return False
+                if search_req.max_value is not None and search_req.max_value > 0 and v > search_req.max_value:
+                    return False
+                return True
+            all_tenders = [t for t in all_tenders if v_ok(t.get('estimated_value'))]
+
+        # Apply date range filter for export as well
+        if search_req.date_from or search_req.date_to:
+            from datetime import datetime
+            df = None
+            dtl = None
+            try:
+                if search_req.date_from:
+                    df = datetime.strptime(search_req.date_from, '%Y-%m-%d')
+                if search_req.date_to:
+                    dtl = datetime.strptime(search_req.date_to, '%Y-%m-%d')
+            except Exception:
+                df = dtl = None
+
+            def in_range(t):
+                pub = t.get('publication_date')
+                if not pub or pub == 'N/A':
+                    return False
+                try:
+                    if 'T' in pub:
+                        pubd = datetime.strptime(pub.split('T')[0], '%Y-%m-%d')
+                    elif '+' in pub:
+                        pubd = datetime.strptime(pub.split('+')[0], '%Y-%m-%d')
+                    else:
+                        pubd = datetime.strptime(pub, '%Y-%m-%d')
+                except Exception:
+                    return False
+                if df and pubd < df:
+                    return False
+                if dtl and pubd > dtl:
+                    return False
+                return True
+
+            all_tenders = [t for t in all_tenders if in_range(t)]
 
         # Sort by publication date (newest first)
         def get_sort_key(tender):
@@ -485,21 +784,21 @@ async def export_to_excel(
         border_side = Side(style='thin', color="000000")
         border = Border(left=border_side, right=border_side, top=border_side, bottom=border_side)
 
-        # Headers
+        # Headers (always English as requested)
         headers = [
-            "ID извещения",
-            "Название тендера",
-            "Заказчик",
-            "Страна заказчика",
-            "Страна выполнения",
-            "Дата публикации",
-            "Дедлайн подачи",
-            "Описание",
-            "Бюджет",
-            "Валюта",
-            "Тип формы",
-            "Ссылка HTML",
-            "Ссылка PDF"
+            "Notice ID",
+            "Tender Title",
+            "Buyer",
+            "Buyer Country",
+            "Performance Country",
+            "Publication Date",
+            "Submission Deadline",
+            "Description",
+            "Budget",
+            "Currency",
+            "Form Type",
+            "HTML Link",
+            "PDF Link",
         ]
 
         # Write headers
@@ -539,6 +838,8 @@ async def export_to_excel(
                 cell.value = value
                 cell.border = border
                 cell.alignment = Alignment(vertical="top", wrap_text=True)
+                if col_num == 9 and isinstance(value, (int, float)):
+                    cell.number_format = '#,##0.00'
 
         # Freeze header row
         ws.freeze_panes = "A2"

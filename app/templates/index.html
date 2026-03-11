@@ -1,97 +1,108 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="ru" id="html-root">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>TED Мониторинг Тендеров</title>
-    <link rel="stylesheet" href="/static/css/style.css">
+    <title data-i18n="app.title">TED Мониторинг Тендеров</title>
+    <link rel="icon" type="image/png" href="https://cdn-icons-png.flaticon.com/512/5372/5372768.png">
+    <link rel="stylesheet" href="/static/css/style.css?v=4">
 </head>
 <body>
     <div class="container">
         <header>
-            <h1>🇪🇺 TED Мониторинг Тендеров</h1>
-            <p class="subtitle">Мониторинг европейских тендеров с настраиваемыми фильтрами</p>
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+                <div></div>
+                <div style="display:flex; gap:10px; align-items:center;">
+                    <select id="language-selector" onchange="changeLanguage(this.value)" style="padding: 8px 15px; border-radius: 20px; border: 2px solid rgba(255,255,255,0.3); background: rgba(255,255,255,0.2); color: white; font-weight: 600; cursor: pointer; backdrop-filter: blur(10px);">
+                        <option value="en">English</option>
+                        <option value="ru">Русский</option>
+                    </select>
+                    <button id="top-logout-btn" class="btn-logout" style="display:none;" onclick="logout()" data-i18n="auth.logout">Выход</button>
+                </div>
+            </div>
+
+            <h1 data-i18n="app.title">TED Мониторинг Тендеров</h1>
+            <p class="subtitle" data-i18n="app.subtitle">Мониторинг европейских тендеров с настраиваемыми фильтрами</p>
 
             <!-- Navigation Menu -->
             <nav class="main-nav" id="main-nav" style="display:none;">
-                <a href="/" class="nav-link active">🔍 Поиск</a>
-                <a href="/subscriptions" class="nav-link">📋 Мои подписки</a>
-                <a href="/admin" class="nav-link" id="admin-nav-link" style="display:none;">👑 Админ</a>
+                <a href="/" class="nav-link active" data-i18n="nav.search">Поиск</a>
+                <a href="/#subscriptions" class="nav-link" data-i18n="nav.subscriptions">Мои подписки</a>
+                <a href="/admin" class="nav-link" id="admin-nav-link" style="display:none;" data-i18n="nav.admin">Админ</a>
             </nav>
         </header>
 
         <div id="auth-section">
             <div class="auth-tabs">
-                <button class="tab-btn active" onclick="showTab('login', event)">Вход</button>
-                <button class="tab-btn" onclick="showTab('register', event)">Регистрация</button>
+                <button class="tab-btn active" onclick="showTab('login', event)" data-i18n="auth.login">Вход</button>
+                <button class="tab-btn" onclick="showTab('register', event)" data-i18n="auth.register">Регистрация</button>
             </div>
 
             <div id="login-form" class="auth-form">
-                <h2>Вход</h2>
-                <input type="text" id="login-username" placeholder="Имя пользователя" required>
-                <input type="password" id="login-password" placeholder="Пароль" required>
-                <button onclick="login()">Войти</button>
+                <h2 data-i18n="auth.login">Вход</h2>
+                <input type="text" id="login-username" data-i18n-placeholder="auth.username" placeholder="Имя пользователя" required>
+                <input type="password" id="login-password" data-i18n-placeholder="auth.password" placeholder="Пароль" required>
+                <button onclick="login()" data-i18n="auth.button.login">Войти</button>
                 <div id="login-error" class="error"></div>
             </div>
 
             <div id="register-form" class="auth-form" style="display:none;">
-                <h2>Регистрация</h2>
-                <input type="email" id="register-email" placeholder="Email" required>
-                <input type="text" id="register-username" placeholder="Имя пользователя" required>
-                <input type="password" id="register-password" placeholder="Пароль (мин. 6 символов)" required>
-                <button onclick="register()">Зарегистрироваться</button>
+                <h2 data-i18n="auth.register">Регистрация</h2>
+                <input type="email" id="register-email" data-i18n-placeholder="auth.email" placeholder="Email" required>
+                <input type="text" id="register-username" data-i18n-placeholder="auth.username" placeholder="Имя пользователя" required>
+                <input type="password" id="register-password" data-i18n-placeholder="auth.password.min" placeholder="Пароль (мин. 6 символов)" required>
+                <button onclick="register()" data-i18n="auth.button.register">Зарегистрироваться</button>
                 <div id="register-error" class="error"></div>
             </div>
         </div>
 
         <div id="app-section" style="display:none;">
-            <div class="user-info">
+            <div class="user-info" style="display:none;">
                 <span id="user-email"></span>
-                <button onclick="logout()">Выход</button>
             </div>
 
             <div class="dashboard">
                 <div id="search-section" class="section">
-                    <h2>Поиск тендеров</h2>
-                    <p>Выполните поиск тендеров по вашим критериям</p>
+                    <h2 data-i18n="search.title">Поиск тендеров</h2>
+                    <p data-i18n="search.description">Выполните поиск тендеров по вашим критериям</p>
 
                     <form id="search-form" onsubmit="searchTenders(event)">
 
                         <!-- Countries Filter -->
                         <div class="filter-section">
                             <button type="button" class="filter-header" onclick="toggleFilter('countries-filter')">
-                                <span>🌍 Страны</span>
+                                <span data-i18n="search.countries">Страны</span>
                                 <span class="filter-toggle">▼</span>
                             </button>
                             <div id="countries-filter" class="filter-content">
                                 <div class="checkbox-grid">
-                                    <label><input type="checkbox" name="country" value="AUT"> Австрия</label>
-                                    <label><input type="checkbox" name="country" value="BEL"> Бельгия</label>
-                                    <label><input type="checkbox" name="country" value="BGR"> Болгария</label>
-                                    <label><input type="checkbox" name="country" value="HRV"> Хорватия</label>
-                                    <label><input type="checkbox" name="country" value="CYP"> Кипр</label>
-                                    <label><input type="checkbox" name="country" value="CZE"> Чехия</label>
-                                    <label><input type="checkbox" name="country" value="DNK"> Дания</label>
-                                    <label><input type="checkbox" name="country" value="EST"> Эстония</label>
-                                    <label><input type="checkbox" name="country" value="FIN"> Финляндия</label>
-                                    <label><input type="checkbox" name="country" value="FRA"> Франция</label>
-                                    <label><input type="checkbox" name="country" value="DEU"> Германия</label>
-                                    <label><input type="checkbox" name="country" value="GRC"> Греция</label>
-                                    <label><input type="checkbox" name="country" value="HUN"> Венгрия</label>
-                                    <label><input type="checkbox" name="country" value="IRL"> Ирландия</label>
-                                    <label><input type="checkbox" name="country" value="ITA"> Италия</label>
-                                    <label><input type="checkbox" name="country" value="LVA"> Латвия</label>
-                                    <label><input type="checkbox" name="country" value="LTU"> Литва</label>
-                                    <label><input type="checkbox" name="country" value="LUX"> Люксембург</label>
-                                    <label><input type="checkbox" name="country" value="MLT"> Мальта</label>
-                                    <label><input type="checkbox" name="country" value="NLD"> Нидерланды</label>
-                                    <label><input type="checkbox" name="country" value="POL"> Польша</label>
-                                    <label><input type="checkbox" name="country" value="PRT"> Португалия</label>
-                                    <label><input type="checkbox" name="country" value="ROU"> Румыния</label>
-                                    <label><input type="checkbox" name="country" value="SVK"> Словакия</label>
-                                    <label><input type="checkbox" name="country" value="SVN"> Словения</label>
-                                    <label><input type="checkbox" name="country" value="ESP"> Испания</label>
-                                    <label><input type="checkbox" name="country" value="SWE"> Швеция</label>
+                                    <label><input type="checkbox" name="country" value="AUT"> <span data-i18n="country.AUT">Австрия</span></label>
+                                    <label><input type="checkbox" name="country" value="BEL"> <span data-i18n="country.BEL">Бельгия</span></label>
+                                    <label><input type="checkbox" name="country" value="BGR"> <span data-i18n="country.BGR">Болгария</span></label>
+                                    <label><input type="checkbox" name="country" value="HRV"> <span data-i18n="country.HRV">Хорватия</span></label>
+                                    <label><input type="checkbox" name="country" value="CYP"> <span data-i18n="country.CYP">Кипр</span></label>
+                                    <label><input type="checkbox" name="country" value="CZE"> <span data-i18n="country.CZE">Чехия</span></label>
+                                    <label><input type="checkbox" name="country" value="DNK"> <span data-i18n="country.DNK">Дания</span></label>
+                                    <label><input type="checkbox" name="country" value="EST"> <span data-i18n="country.EST">Эстония</span></label>
+                                    <label><input type="checkbox" name="country" value="FIN"> <span data-i18n="country.FIN">Финляндия</span></label>
+                                    <label><input type="checkbox" name="country" value="FRA"> <span data-i18n="country.FRA">Франция</span></label>
+                                    <label><input type="checkbox" name="country" value="DEU"> <span data-i18n="country.DEU">Германия</span></label>
+                                    <label><input type="checkbox" name="country" value="GRC"> <span data-i18n="country.GRC">Греция</span></label>
+                                    <label><input type="checkbox" name="country" value="HUN"> <span data-i18n="country.HUN">Венгрия</span></label>
+                                    <label><input type="checkbox" name="country" value="IRL"> <span data-i18n="country.IRL">Ирландия</span></label>
+                                    <label><input type="checkbox" name="country" value="ITA"> <span data-i18n="country.ITA">Италия</span></label>
+                                    <label><input type="checkbox" name="country" value="LVA"> <span data-i18n="country.LVA">Латвия</span></label>
+                                    <label><input type="checkbox" name="country" value="LTU"> <span data-i18n="country.LTU">Литва</span></label>
+                                    <label><input type="checkbox" name="country" value="LUX"> <span data-i18n="country.LUX">Люксембург</span></label>
+                                    <label><input type="checkbox" name="country" value="MLT"> <span data-i18n="country.MLT">Мальта</span></label>
+                                    <label><input type="checkbox" name="country" value="NLD"> <span data-i18n="country.NLD">Нидерланды</span></label>
+                                    <label><input type="checkbox" name="country" value="POL"> <span data-i18n="country.POL">Польша</span></label>
+                                    <label><input type="checkbox" name="country" value="PRT"> <span data-i18n="country.PRT">Португалия</span></label>
+                                    <label><input type="checkbox" name="country" value="ROU"> <span data-i18n="country.ROU">Румыния</span></label>
+                                    <label><input type="checkbox" name="country" value="SVK"> <span data-i18n="country.SVK">Словакия</span></label>
+                                    <label><input type="checkbox" name="country" value="SVN"> <span data-i18n="country.SVN">Словения</span></label>
+                                    <label><input type="checkbox" name="country" value="ESP"> <span data-i18n="country.ESP">Испания</span></label>
+                                    <label><input type="checkbox" name="country" value="SWE"> <span data-i18n="country.SWE">Швеция</span></label>
                                 </div>
             </div>
                         </div>
@@ -99,21 +110,45 @@
                         <!-- CPV Categories Filter -->
                         <div class="filter-section">
                             <button type="button" class="filter-header" onclick="toggleFilter('cpv-filter')">
-                                <span>📋 Категории CPV</span>
+                                <span data-i18n="search.cpv">Категории CPV</span>
                                 <span class="filter-toggle">▼</span>
                             </button>
                             <div id="cpv-filter" class="filter-content">
                                 <div class="checkbox-list">
-                                    <label><input type="checkbox" name="cpv" value="45000000"> Строительные работы</label>
-                                    <label><input type="checkbox" name="cpv" value="48000000"> Программное обеспечение и информационные системы</label>
-                                    <label><input type="checkbox" name="cpv" value="71000000"> Архитектурные, строительные, инженерные услуги</label>
-                                    <label><input type="checkbox" name="cpv" value="72000000"> IT-услуги: консалтинг, разработка, Интернет</label>
-                                    <label><input type="checkbox" name="cpv" value="73000000"> Научно-исследовательские услуги</label>
-                                    <label><input type="checkbox" name="cpv" value="79000000"> Бизнес-услуги</label>
-                                    <label><input type="checkbox" name="cpv" value="80000000"> Образование и обучение</label>
-                                    <label><input type="checkbox" name="cpv" value="85000000"> Здравоохранение и социальные услуги</label>
-                                    <label><input type="checkbox" name="cpv" value="90000000"> Канализация, вывоз мусора, уборка</label>
-                                    <label><input type="checkbox" name="cpv" value="39000000"> Мебель, бытовая техника</label>
+                                    <div style="margin: 10px 0; font-weight: 600;" data-i18n="cpv.group.works">Работы</div>
+                                    <label><input type="checkbox" name="cpv" value="45000000"> <span data-i18n="cpv.45000000">Строительные работы</span></label>
+                                    <label><input type="checkbox" name="cpv" value="71000000"> <span data-i18n="cpv.71000000">Архитектурные, строительные, инженерные услуги</span></label>
+
+                                    <div style="margin: 10px 0; font-weight: 600;" data-i18n="cpv.group.goods">Товары</div>
+                                    <label><input type="checkbox" name="cpv" value="03000000"> <span data-i18n="cpv.03000000">Сельхозпродукция и продукция животноводства</span></label>
+                                    <label><input type="checkbox" name="cpv" value="09000000"> <span data-i18n="cpv.09000000">Нефтепродукты, топливо, электроэнергия</span></label>
+                                    <label><input type="checkbox" name="cpv" value="15000000"> <span data-i18n="cpv.15000000">Продукты питания, напитки, табачные изделия</span></label>
+                                    <label><input type="checkbox" name="cpv" value="22000000"> <span data-i18n="cpv.22000000">Печатная продукция и сопутствующие услуги</span></label>
+                                    <label><input type="checkbox" name="cpv" value="24000000"> <span data-i18n="cpv.24000000">Химическая продукция</span></label>
+                                    <label><input type="checkbox" name="cpv" value="30000000"> <span data-i18n="cpv.30000000">Офисные и компьютерные принадлежности</span></label>
+                                    <label><input type="checkbox" name="cpv" value="31000000"> <span data-i18n="cpv.31000000">Электрические машины и оборудование</span></label>
+                                    <label><input type="checkbox" name="cpv" value="33000000"> <span data-i18n="cpv.33000000">Медицинское оборудование и лекарства</span></label>
+                                    <label><input type="checkbox" name="cpv" value="34000000"> <span data-i18n="cpv.34000000">Транспортные средства и вспомогательное оборудование</span></label>
+                                    <label><input type="checkbox" name="cpv" value="38000000"> <span data-i18n="cpv.38000000">Лабораторное, оптическое и точное оборудование</span></label>
+                                    <label><input type="checkbox" name="cpv" value="39000000"> <span data-i18n="cpv.39000000">Мебель, бытовая техника</span></label>
+
+                                    <div style="margin: 10px 0; font-weight: 600;" data-i18n="cpv.group.services">Услуги</div>
+                                    <label><input type="checkbox" name="cpv" value="72000000"> <span data-i18n="cpv.72000000">IT-услуги: консалтинг, разработка, Интернет</span></label>
+                                    <label><input type="checkbox" name="cpv" value="48000000"> <span data-i18n="cpv.48000000">Программное обеспечение и информационные системы</span></label>
+                                    <label><input type="checkbox" name="cpv" value="79000000"> <span data-i18n="cpv.79000000">Бизнес-услуги</span></label>
+                                    <label><input type="checkbox" name="cpv" value="80000000"> <span data-i18n="cpv.80000000">Образование и обучение</span></label>
+                                    <label><input type="checkbox" name="cpv" value="85000000"> <span data-i18n="cpv.85000000">Здравоохранение и социальные услуги</span></label>
+                                    <label><input type="checkbox" name="cpv" value="50000000"> <span data-i18n="cpv.50000000">Ремонт и техническое обслуживание</span></label>
+                                    <label><input type="checkbox" name="cpv" value="60000000"> <span data-i18n="cpv.60000000">Транспортные услуги</span></label>
+                                    <label><input type="checkbox" name="cpv" value="66000000"> <span data-i18n="cpv.66000000">Финансовые и страховые услуги</span></label>
+                                    <label><input type="checkbox" name="cpv" value="92000000"> <span data-i18n="cpv.92000000">Культура, спорт и развлечения</span></label>
+                                    <label><input type="checkbox" name="cpv" value="75000000"> <span data-i18n="cpv.75000000">Административные, социальные и общественные услуги</span></label>
+                                    <label><input type="checkbox" name="cpv" value="77000000"> <span data-i18n="cpv.77000000">Сельскохозяйственные, лесные, садовые услуги</span></label>
+                                    <label><input type="checkbox" name="cpv" value="90000000"> <span data-i18n="cpv.90000000">Канализация, вывоз мусора, уборка</span></label>
+                                    <label><input type="checkbox" name="cpv" value="90900000"> <span data-i18n="cpv.90900000">Услуги по уборке</span></label>
+
+                                    <div style="margin: 10px 0; font-weight: 600;" data-i18n="cpv.group.rd">R&D</div>
+                                    <label><input type="checkbox" name="cpv" value="73000000"> <span data-i18n="cpv.73000000">Научно-исследовательские услуги</span></label>
                                 </div>
                             </div>
                         </div>
@@ -121,15 +156,15 @@
                         <!-- Notice Type Filter -->
                         <div class="filter-section">
                             <button type="button" class="filter-header" onclick="toggleFilter('type-filter')">
-                                <span>📄 Тип извещения</span>
+                                <span data-i18n="search.notice.type">Тип извещения</span>
                                 <span class="filter-toggle">▼</span>
                             </button>
                             <div id="type-filter" class="filter-content">
                                 <div class="checkbox-list">
-                                    <label><input type="checkbox" name="notice-type" value="contract"> Извещение о контракте</label>
-                                    <label><input type="checkbox" name="notice-type" value="prior-information"> Предварительное извещение</label>
-                                    <label><input type="checkbox" name="notice-type" value="contract-award"> Извещение о заключении контракта</label>
-                                    <label><input type="checkbox" name="notice-type" value="competition"> Конкурс дизайна</label>
+                                    <label><input type="checkbox" name="notice-type" value="contract"> <span data-i18n="notice.contract">Извещение о контракте</span></label>
+                                    <label><input type="checkbox" name="notice-type" value="prior-information"> <span data-i18n="notice.prior">Предварительное извещение</span></label>
+                                    <label><input type="checkbox" name="notice-type" value="contract-award"> <span data-i18n="notice.award">Извещение о заключении контракта</span></label>
+                                    <label><input type="checkbox" name="notice-type" value="competition"> <span data-i18n="notice.competition">Конкурс дизайна</span></label>
                                 </div>
                             </div>
                         </div>
@@ -137,14 +172,79 @@
                         <!-- Procurement Type Filter -->
                         <div class="filter-section">
                             <button type="button" class="filter-header" onclick="toggleFilter('procurement-filter')">
-                                <span>🏢 Тип закупки</span>
+                                <span data-i18n="search.procurement.type">Тип закупки</span>
                                 <span class="filter-toggle">▼</span>
                             </button>
                             <div id="procurement-filter" class="filter-content">
                                 <div class="checkbox-list">
-                                    <label><input type="checkbox" name="proc-type" value="works"> Работы</label>
-                                    <label><input type="checkbox" name="proc-type" value="supplies"> Поставки</label>
-                                    <label><input type="checkbox" name="proc-type" value="services"> Услуги</label>
+                                    <label><input type="checkbox" name="proc-type" value="works"> <span data-i18n="proc.works">Работы</span></label>
+                                    <label><input type="checkbox" name="proc-type" value="supplies"> <span data-i18n="proc.supplies">Поставки</span></label>
+                                    <label><input type="checkbox" name="proc-type" value="services"> <span data-i18n="proc.services">Услуги</span></label>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Procurement Level Filter -->
+                        <div class="filter-section">
+                            <button type="button" class="filter-header" onclick="toggleFilter('level-filter')">
+                                <span data-i18n="search.procurement.level">Уровень закупки</span>
+                                <span class="filter-toggle">▼</span>
+                            </button>
+                            <div id="level-filter" class="filter-content">
+                                <div class="checkbox-list">
+                                    <label><input type="radio" name="procurement-level" value=""> <span data-i18n="level.all">Все</span></label>
+                                    <label><input type="radio" name="procurement-level" value="national"> <span data-i18n="level.national">Национальный</span></label>
+                                    <label><input type="radio" name="procurement-level" value="regional"> <span data-i18n="level.regional">Региональный/муниципальный</span></label>
+                                    <label><input type="radio" name="procurement-level" value="private"> <span data-i18n="level.private">Частные компании</span></label>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Participation Format Filter -->
+                        <div class="filter-section">
+                            <button type="button" class="filter-header" onclick="toggleFilter('participation-filter')">
+                                <span data-i18n="search.participation.format">Формат участия</span>
+                                <span class="filter-toggle">▼</span>
+                            </button>
+                            <div id="participation-filter" class="filter-content">
+                                <div class="checkbox-list">
+                                    <label><input type="checkbox" name="participation-format" value="solo"> <span data-i18n="participation.solo">Самостоятельное участие</span></label>
+                                    <label><input type="checkbox" name="participation-format" value="consortium"> <span data-i18n="participation.consortium">Консорциум</span></label>
+                                    <label><input type="checkbox" name="participation-format" value="subcontract"> <span data-i18n="participation.subcontract">Субподряд</span></label>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Documentation Languages Filter -->
+                        <div class="filter-section">
+                            <button type="button" class="filter-header" onclick="toggleFilter('doclang-filter')">
+                                <span data-i18n="search.documentation.language">Язык документации</span>
+                                <span class="filter-toggle">▼</span>
+                            </button>
+                            <div id="doclang-filter" class="filter-content">
+                                <div class="checkbox-grid">
+                                    <label><input type="checkbox" name="doc-lang" value="ENG"> English</label>
+                                    <label><input type="checkbox" name="doc-lang" value="DEU"> Deutsch</label>
+                                    <label><input type="checkbox" name="doc-lang" value="FRA"> Français</label>
+                                    <label><input type="checkbox" name="doc-lang" value="SPA"> Español</label>
+                                    <label><input type="checkbox" name="doc-lang" value="ITA"> Italiano</label>
+                                    <label><input type="checkbox" name="doc-lang" value="POL"> Polski</label>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Nature of Contract Filter -->
+                        <div class="filter-section">
+                            <button type="button" class="filter-header" onclick="toggleFilter('nature-filter')">
+                                <span data-i18n="search.nature.of.contract">Природа договора</span>
+                                <span class="filter-toggle">▼</span>
+                            </button>
+                            <div id="nature-filter" class="filter-content">
+                                <div class="checkbox-list">
+                                    <label><input type="checkbox" name="nature" value="goods"> <span data-i18n="nature.goods">Поставки</span></label>
+                                    <label><input type="checkbox" name="nature" value="services"> <span data-i18n="nature.services">Услуги</span></label>
+                                    <label><input type="checkbox" name="nature" value="works"> <span data-i18n="nature.works">Работы</span></label>
+                                    <label><input type="checkbox" name="nature" value="rd"> <span data-i18n="nature.rd">R&D</span></label>
                                 </div>
                             </div>
                         </div>
@@ -152,25 +252,25 @@
                         <!-- Value Range Filter -->
                         <div class="filter-section">
                             <button type="button" class="filter-header" onclick="toggleFilter('value-filter')">
-                                <span>💰 Ориентировочная стоимость (EUR)</span>
+                                <span data-i18n="search.value">Ориентировочная стоимость (EUR)</span>
                                 <span class="filter-toggle">▼</span>
                             </button>
                             <div id="value-filter" class="filter-content" style="display: block;">
                                 <div class="form-row">
                                     <div class="form-group">
-                                        <label>От</label>
+                                        <label data-i18n="search.value.from">От</label>
                                         <input type="number" id="search-min-value" placeholder="0">
                                     </div>
                                     <div class="form-group">
-                                        <label>До</label>
-                                        <input type="number" id="search-max-value" placeholder="Без ограничений">
+                                        <label data-i18n="search.value.to">До</label>
+                                        <input type="number" id="search-max-value" data-i18n-placeholder="search.value.no.limit" placeholder="Без ограничений">
                                     </div>
                                 </div>
                                 <div class="checkbox-list" style="margin-top: 15px;">
-                                    <label><input type="checkbox" name="value-range" value="0-50000"> До €50,000</label>
-                                    <label><input type="checkbox" name="value-range" value="50000-500000"> €50,000 - €500,000</label>
-                                    <label><input type="checkbox" name="value-range" value="500000-5000000"> €500,000 - €5M</label>
-                                    <label><input type="checkbox" name="value-range" value="5000000-999999999"> Свыше €5M</label>
+                                    <label><input type="checkbox" name="value-range" value="0-50000"> <span data-i18n="value.up.to.50k">До €50,000</span></label>
+                                    <label><input type="checkbox" name="value-range" value="50000-500000"> <span data-i18n="value.50k.500k">€50,000 - €500,000</span></label>
+                                    <label><input type="checkbox" name="value-range" value="500000-5000000"> <span data-i18n="value.500k.5m">€500,000 - €5M</span></label>
+                                    <label><input type="checkbox" name="value-range" value="5000000-999999999"> <span data-i18n="value.over.5m">Свыше €5M</span></label>
                                 </div>
                             </div>
                         </div>
@@ -178,26 +278,26 @@
                         <!-- Publication Date Filter -->
                         <div class="filter-section">
                             <button type="button" class="filter-header" onclick="toggleFilter('date-filter')">
-                                <span>📅 Дата публикации</span>
+                                <span data-i18n="search.date.publication">Дата публикации</span>
                                 <span class="filter-toggle">▼</span>
                             </button>
                             <div id="date-filter" class="filter-content" style="display: block;">
                                 <div class="form-row">
                                     <div class="form-group">
-                                        <label>От</label>
-                                        <input type="date" id="search-date-from">
+                                        <label data-i18n="search.value.from">От</label>
+                                        <input type="date" id="search-date-from" style="width: 100%; padding: 12px; border: 2px solid #e0e0e0; border-radius: 8px; font-size: 1em;">
                                     </div>
                                     <div class="form-group">
-                                        <label>До</label>
-                                        <input type="date" id="search-date-to">
+                                        <label data-i18n="search.value.to">До</label>
+                                        <input type="date" id="search-date-to" style="width: 100%; padding: 12px; border: 2px solid #e0e0e0; border-radius: 8px; font-size: 1em;">
                                     </div>
                                 </div>
                                 <div class="checkbox-list" style="margin-top: 15px;">
-                                    <label><input type="radio" name="date-range" value=""> Все даты</label>
-                                    <label><input type="radio" name="date-range" value="today"> Сегодня</label>
-                                    <label><input type="radio" name="date-range" value="week"> Последние 7 дней</label>
-                                    <label><input type="radio" name="date-range" value="month"> Последние 30 дней</label>
-                                    <label><input type="radio" name="date-range" value="quarter"> Последние 90 дней</label>
+                                    <label><input type="radio" name="date-range" value=""> <span data-i18n="date.all">Все даты</span></label>
+                                    <label><input type="radio" name="date-range" value="today"> <span data-i18n="date.today">Сегодня</span></label>
+                                    <label><input type="radio" name="date-range" value="week"> <span data-i18n="date.week">Последние 7 дней</span></label>
+                                    <label><input type="radio" name="date-range" value="month" checked> <span data-i18n="date.month">Последние 30 дней</span></label>
+                                    <label><input type="radio" name="date-range" value="quarter"> <span data-i18n="date.quarter">Последние 90 дней</span></label>
                                 </div>
                             </div>
                         </div>
@@ -205,25 +305,25 @@
                         <!-- Deadline Filter -->
                         <div class="filter-section">
                             <button type="button" class="filter-header" onclick="toggleFilter('deadline-filter')">
-                                <span>⏰ Срок подачи заявок</span>
+                                <span data-i18n="search.deadline">Срок подачи заявок</span>
                                 <span class="filter-toggle">▼</span>
                             </button>
                             <div id="deadline-filter" class="filter-content">
                                 <div class="form-row">
                                     <div class="form-group">
-                                        <label>От</label>
-                                        <input type="date" id="search-deadline-from">
+                                        <label data-i18n="search.value.from">От</label>
+                                        <input type="date" id="search-deadline-from" style="width: 100%; padding: 12px; border: 2px solid #e0e0e0; border-radius: 8px; font-size: 1em;">
                                     </div>
                                     <div class="form-group">
-                                        <label>До</label>
-                                        <input type="date" id="search-deadline-to">
+                                        <label data-i18n="search.value.to">До</label>
+                                        <input type="date" id="search-deadline-to" style="width: 100%; padding: 12px; border: 2px solid #e0e0e0; border-radius: 8px; font-size: 1em;">
                                     </div>
                                 </div>
                                 <div class="checkbox-list" style="margin-top: 15px;">
-                                    <label><input type="radio" name="deadline-range" value=""> Все дедлайны</label>
-                                    <label><input type="radio" name="deadline-range" value="week"> Следующие 7 дней</label>
-                                    <label><input type="radio" name="deadline-range" value="month"> Следующие 30 дней</label>
-                                    <label><input type="radio" name="deadline-range" value="quarter"> Следующие 90 дней</label>
+                                    <label><input type="radio" name="deadline-range" value=""> <span data-i18n="deadline.all">Все дедлайны</span></label>
+                                    <label><input type="radio" name="deadline-range" value="week"> <span data-i18n="deadline.week">Следующие 7 дней</span></label>
+                                    <label><input type="radio" name="deadline-range" value="month"> <span data-i18n="deadline.month">Следующие 30 дней</span></label>
+                                    <label><input type="radio" name="deadline-range" value="quarter"> <span data-i18n="deadline.quarter">Следующие 90 дней</span></label>
                                 </div>
                             </div>
                         </div>
@@ -231,37 +331,52 @@
                         <!-- Keywords Filter -->
                         <div class="filter-section">
                             <button type="button" class="filter-header" onclick="toggleFilter('keywords-filter')">
-                                <span>🔍 Ключевые слова</span>
+                                <span data-i18n="search.keywords">Ключевые слова</span>
                                 <span class="filter-toggle">▼</span>
                             </button>
                             <div id="keywords-filter" class="filter-content">
                                 <div class="form-group">
-                                    <label>Включить ключевые слова</label>
-                                    <input type="text" id="search-keywords" placeholder="программное обеспечение, разработка">
-                                    <small>Разделяйте несколько слов запятыми</small>
+                                    <label data-i18n="sub.keywords.include">Включить ключевые слова</label>
+                                    <input type="text" id="search-keywords" data-i18n-placeholder="sub.keywords.include.placeholder" placeholder="программное обеспечение, разработка">
+                                    <small data-i18n="search.keywords.include">Разделяйте несколько слов запятыми</small>
                                 </div>
                                 <div class="form-group">
-                                    <label>Исключить ключевые слова</label>
-                                    <input type="text" id="search-exclude-keywords" placeholder="военный, оборона">
-                                    <small>Тендеры, содержащие эти слова, будут исключены</small>
+                                    <label data-i18n="sub.keywords.exclude">Исключить ключевые слова</label>
+                                    <input type="text" id="search-exclude-keywords" data-i18n-placeholder="sub.keywords.exclude.placeholder" placeholder="военный, оборона">
+                                    <small data-i18n="search.keywords.exclude">Тендеры, содержащие эти слова, будут исключены</small>
                                 </div>
                             </div>
                         </div>
 
                         <div style="margin-top: 30px; display: flex; gap: 15px; flex-wrap: wrap;">
-                            <button type="submit" class="btn-primary">🔍 Поиск тендеров</button>
-                            <button type="button" class="btn-success" onclick="exportToExcel(event)" style="background: #27ae60;">📊 Выгрузить все в Excel</button>
-                            <button type="button" class="btn-success" onclick="saveAsSubscription()">💾 Сохранить как подписку</button>
-                            <button type="button" class="btn-secondary" onclick="clearFilters()">Очистить все фильтры</button>
+                            <button type="submit" class="btn-primary" data-i18n="search.button.search">Поиск тендеров</button>
+                            <button type="button" class="btn-success" onclick="exportToExcel(event)" style="background: #27ae60;" data-i18n="search.button.export">Выгрузить все в Excel</button>
+                            <button type="button" class="btn-success" onclick="saveAsSubscription()" data-i18n="search.button.save">Сохранить как подписку</button>
+                            <button type="button" class="btn-secondary" onclick="clearFilters()" data-i18n="search.button.clear">Очистить все фильтры</button>
                         </div>
                     </form>
 
-                    <div id="search-results" style="margin-top: 30px;"></div>
+                    <div id="sort-container" style="margin-top: 20px; display: none;">
+                        <label style="font-weight: bold; margin-right: 10px;" data-i18n="sort.label">Сортировать по дате публикации:</label>
+                        <select id="sort-order" onchange="sortResults()" style="padding: 8px 12px; border: 1px solid #ddd; border-radius: 4px; font-size: 14px;">
+                            <option value="newest" data-i18n="sort.newest">От новых к старым</option>
+                            <option value="oldest" data-i18n="sort.oldest">От старых к новым</option>
+                        </select>
+                    </div>
+
+                    <div id="search-results" style="margin-top: 20px;"></div>
                 </div>
 
-                <!-- Admin Section (only visible for admins) -->
+                <div id="subscriptions-section" class="section" style="display:none;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+                        <h2 style="margin: 0;" data-i18n="subscriptions.title">Ваши подписки</h2>
+                    </div>
+                    <div id="subscriptions-list"></div>
+                </div>
+
+                <!-- Admin Section -->
                 <div id="admin-section" class="section" style="display:none;">
-                    <h2 style="color: #e74c3c;">👑 Панель администратора</h2>
+                    <h2 style="color: #e74c3c;">Панель администратора</h2>
 
                     <div id="admin-stats" style="margin-bottom: 30px;">
                         <p>Загрузка статистики...</p>
@@ -269,7 +384,7 @@
 
                     <!-- Email Settings -->
                     <div style="background: #e3f2fd; border: 2px solid #2196f3; padding: 20px; border-radius: 8px; margin-bottom: 20px;">
-                        <h3 style="margin-top: 0; color: #1976d2;">📧 Настройка почты для отправки уведомлений</h3>
+                        <h3 style="margin-top: 0; color: #1976d2;">Настройка почты для отправки уведомлений</h3>
                         <p style="margin-bottom: 15px; color: #555;">Настройте SMTP-сервер для отправки email уведомлений пользователям</p>
 
                         <div id="email-settings-status" style="margin-bottom: 15px;">
@@ -318,19 +433,59 @@
                                 </div>
 
                                 <div class="form-actions">
-                                    <button type="submit" class="btn-primary">💾 Сохранить настройки</button>
+                                    <button type="submit" class="btn-primary">Сохранить настройки</button>
                                     <button type="button" class="btn-secondary" onclick="hideEmailSettingsForm()">Отмена</button>
                                 </div>
                             </form>
                         </div>
                     </div>
 
+                    <!-- Telegram Settings -->
+                    <div style="background: #fff7e6; border: 2px solid #f59e0b; padding: 20px; border-radius: 8px; margin-bottom: 20px;">
+                        <h3 style="margin-top: 0; color: #b45309;">Настройка Telegram уведомлений</h3>
+                        <p style="margin-bottom: 15px; color: #555;">Укажите бота и ключ API. Пользователь сможет получать уведомления в Telegram.</p>
+
+                        <div id="telegram-settings-status" style="margin-bottom: 15px;">
+                            <p>Загрузка настроек Telegram...</p>
+                        </div>
+
+                        <button class="btn-primary" onclick="showTelegramSettingsForm()" id="btn-show-telegram-form">Настроить Telegram</button>
+
+                        <div id="telegram-settings-form" style="display:none; margin-top: 20px; background: #fff; padding: 20px; border-radius: 5px;">
+                            <form onsubmit="saveTelegramSettings(event)">
+                                <div class="form-group">
+                                    <label>Имя бота *</label>
+                                    <input type="text" id="tg-bot-username" required placeholder="my_bot">
+                                    <small>Имя вашего бота, без @</small>
+                                </div>
+
+                                <div class="form-group">
+                                    <label>Токен бота *</label>
+                                    <input type="text" id="tg-bot-token" required placeholder="123456:ABC-DEF1234ghIkl-zyx57W2v1u123ew11">
+                                    <small>Токен из BotFather</small>
+                                </div>
+
+                                <div class="form-actions">
+                                    <button type="submit" class="btn-primary">Сохранить</button>
+                                    <button type="button" class="btn-secondary" onclick="hideTelegramSettingsForm()">Отмена</button>
+                                </div>
+                            </form>
+
+                            <div style="margin-top: 15px;">
+                                <button class="btn-secondary" onclick="sendTestTelegram()">Отправить тест</button>
+                            </div>
+                        </div>
+
+                        <div style="margin-top:10px; font-size: 0.9em; color:#555;">
+                            Подключение пользователя: укажите в подписке Telegram логин (@username) или chat_id и включите уведомления в Telegram.
+                        </div>
+                    </div>
+
                     <!-- User Management -->
                     <div style="background: #f8f9fa; border: 2px solid #dee2e6; padding: 20px; border-radius: 8px; margin-bottom: 20px;">
-                        <h3 style="margin-top: 0; color: #495057;">👥 Управление пользователями</h3>
+                        <h3 style="margin-top: 0; color: #495057;">Управление пользователями</h3>
                         <button class="btn-primary" onclick="showCreateUserForm()">+ Создать нового пользователя</button>
-
-                        <div id="users-list" style="margin-top: 20px;">
+                        <div id="users-list" style="min-height: 240px; overflow:auto; max-width:100%; margin-top:16px;">
                             <p>Загрузка пользователей...</p>
                         </div>
                     </div>
@@ -375,19 +530,56 @@
 
                     <!-- Notifications Management -->
                     <div style="background: #fff3cd; border: 2px solid #ffc107; padding: 15px; border-radius: 8px; margin-bottom: 20px;">
-                        <h3 style="margin-top: 0; color: #856404;">⚙️ Управление уведомлениями</h3>
+                        <h3 style="margin-top: 0; color: #856404;">Управление уведомлениями</h3>
                         <p style="margin-bottom: 15px;">Отправьте email уведомления пользователям об их подписках</p>
 
                         <div style="display: flex; gap: 10px; flex-wrap: wrap;">
                             <button class="btn-primary" onclick="sendNotificationsToAll()" style="background: #e74c3c;">
-                                📧 Отправить уведомления всем
+                                Отправить уведомления всем
                             </button>
                             <button class="btn-secondary" onclick="sendTestEmail()">
-                                🧪 Отправить тестовое письмо
+                                Отправить тестовое письмо
                             </button>
+                        </div>
+                        <div style="margin-top: 12px; background:#fff; border:1px solid #eed27a; border-radius:8px; padding:12px;">
+                            <h4 style="margin:0 0 8px 0; color:#8a6d3b;">Тест одной подборки пользователя</h4>
+                            <div class="form-row">
+                                <div class="form-group">
+                                    <label>Username</label>
+                                    <input type="text" id="single-test-username" placeholder="wer">
+                                </div>
+                                <div class="form-group">
+                                    <label>ID подборки (опционально)</label>
+                                    <input type="number" id="single-test-subscription-id" placeholder="12">
+                                </div>
+                                <div class="form-group">
+                                    <label>Email получателя (опционально)</label>
+                                    <input type="email" id="single-test-email" placeholder="admin@example.com">
+                                </div>
+                            </div>
+                            <button class="btn-secondary" onclick="sendSingleSubscriptionTest()">Запустить тест</button>
                         </div>
 
                         <div id="admin-result" style="margin-top: 15px;"></div>
+                    </div>
+
+                    <div style="background: #eef6ff; border: 2px solid #4a90e2; padding: 15px; border-radius: 8px; margin-bottom: 20px;">
+                        <h3 style="margin-top: 0; color: #2c5ea8;">Проверка доставки на ваши контакты</h3>
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label>Ваш Email для теста</label>
+                                <input type="email" id="admin-test-email" placeholder="you@example.com">
+                            </div>
+                            <div class="form-group">
+                                <label>Ваш Telegram (@username или chat_id)</label>
+                                <input type="text" id="admin-test-telegram" placeholder="@username">
+                            </div>
+                        </div>
+                        <div style="display:flex; gap:10px; flex-wrap:wrap;">
+                            <button class="btn-primary" type="button" onclick="sendAdminSelfEmailTest()">Проверить Email</button>
+                            <button class="btn-secondary" type="button" onclick="sendAdminSelfTelegramTest()">Проверить Telegram</button>
+                        </div>
+                        <div id="admin-test-result" style="margin-top: 12px;"></div>
                     </div>
                 </div>
 
@@ -401,10 +593,12 @@
         </div>
 
         <footer>
-            <p>TED Мониторинг Тендеров | Мониторинг европейских тендеров 24/7</p>
+            <p data-i18n="footer.text">TED Мониторинг Тендеров | Мониторинг европейских тендеров 24/7</p>
         </footer>
     </div>
 
-    <script src="/static/js/app.js?v=14"></script>
+    <script src="/static/js/translations.js?v=9"></script>
+    <script src="/static/js/app.js?v=38"></script>
+    <script src="/static/js/custom.js?v=1"></script>
 </body>
 </html>

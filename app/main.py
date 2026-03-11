@@ -13,7 +13,7 @@ import logging
 import os
 
 from .database import init_db, SessionLocal
-from .api import auth, subscriptions, search, admin
+from .api import auth, subscriptions, search, admin, user_settings
 
 # Logging
 logging.basicConfig(
@@ -44,6 +44,19 @@ def monitor_tenders_job():
     finally:
         db.close()
 
+def digest_job():
+    """Check scheduled digests and send at configured times"""
+    if IS_VERCEL:
+        return
+    from .services.digest_service import run_digest_once
+    db = SessionLocal()
+    try:
+        import asyncio
+        asyncio.run(run_digest_once(db))
+    except Exception as e:
+        logger.error(f"Error in digest job: {e}")
+    finally:
+        db.close()
 
 # Global scheduler reference
 scheduler = None
@@ -73,6 +86,13 @@ async def lifespan(app: FastAPI):
                 trigger=IntervalTrigger(hours=1),
                 id='tender_monitor',
                 name='Monitor tenders for all subscriptions',
+                replace_existing=True
+            )
+            scheduler.add_job(
+                digest_job,
+                trigger=IntervalTrigger(minutes=1),
+                id='tender_digest',
+                name='Send scheduled digests',
                 replace_existing=True
             )
             scheduler.start()
@@ -127,6 +147,7 @@ app.include_router(auth.router)
 app.include_router(subscriptions.router)
 app.include_router(search.router)
 app.include_router(admin.router)
+app.include_router(user_settings.router)
 
 
 @app.get("/")
@@ -146,6 +167,10 @@ async def admin_page(request: Request):
     """Admin page - redirects to main page (admin section shown there)"""
     return templates.TemplateResponse("index.html", {"request": request})
 
+@app.get("/settings")
+async def settings_page(request: Request):
+    """User settings page"""
+    return templates.TemplateResponse("settings.html", {"request": request})
 
 @app.get("/health")
 async def health_check():

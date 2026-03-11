@@ -57,7 +57,7 @@ def search_tenders(
             "filters": {
                 "query": {"value": ""},
                 "fields": {
-                    "value": "ND,PD,publication-number,notice-title,buyer-name,form-type"
+                    "value": "ND,PD,publication-number,notice-title,buyer-name,form-type,organisation-country-buyer,place-of-performance-country-lot,deadline-receipt-tender-date-lot,description-lot,description-proc,BT-27-Lot,BT-27-Lot-Currency,classification-cpv,links"
                 },
                 "keywords": {"value": keywords or []},
                 "exclude_keywords": {"value": exclude_keywords or []},
@@ -76,13 +76,149 @@ def search_tenders(
             }
         }
 
-        # Initialize parser
         parser = TEDParser(config_dict=config)
+        search_response = parser.search_notices(page=page_num, limit=page_size)
+        if not search_response or 'notices' not in search_response:
+            return []
+        notices = search_response.get('notices', [])
+        filtered = parser.filter_notices(notices)
 
-        # Get tenders
-        tenders = parser.get_all_notices(max_pages=1)
+        def get_multilingual_value(field_data, priority_langs=('eng', 'deu', 'fra', 'spa', 'ita', 'pol', 'rus')):
+            if not field_data:
+                return None
+            if isinstance(field_data, dict):
+                lowered = {str(k).lower(): v for k, v in field_data.items()}
+                for lang in priority_langs:
+                    if lang in lowered:
+                        val = lowered[lang]
+                        if isinstance(val, list) and len(val) > 0:
+                            return val[0] if isinstance(val[0], str) else str(val[0])
+                        if isinstance(val, str):
+                            return val
+                for val in field_data.values():
+                    if isinstance(val, list) and len(val) > 0:
+                        return val[0] if isinstance(val[0], str) else str(val[0])
+                    if isinstance(val, str):
+                        return val
+                return None
+            if isinstance(field_data, list) and len(field_data) > 0:
+                first = field_data[0]
+                if isinstance(first, dict):
+                    return first.get('value', '')
+                return str(first)
+            return str(field_data)
 
-        return tenders or []
+        def _to_float(x):
+            try:
+                if x is None:
+                    return None
+                if isinstance(x, (int, float)):
+                    return float(x)
+                if isinstance(x, str):
+                    s = x.replace(' ', '').replace('\u00a0', '')
+                    if ',' in s and s.count(',') == 1 and '.' not in s:
+                        s = s.replace(',', '.')
+                    import re as _re
+                    s = _re.sub(r'[^0-9\.\-]', '', s)
+                    return float(s) if s else None
+                if isinstance(x, dict):
+                    for k in ('value', 'amount', 'val'):
+                        if k in x:
+                            return _to_float(x[k])
+                    for v in x.values():
+                        fv = _to_float(v)
+                        if fv is not None:
+                            return fv
+                    return None
+                return None
+            except Exception:
+                return None
+
+        tenders: List[Dict] = []
+        for tender in filtered:
+            notice_id = tender.get('publication-number', '') or tender.get('ND', 'N/A')
+            title = get_multilingual_value(tender.get('notice-title', {})) or 'No title'
+            buyer_name = get_multilingual_value(tender.get('buyer-name', {})) or ''
+            publication_date = tender.get('PD', '')
+            if isinstance(publication_date, str) and '+' in publication_date:
+                publication_date = publication_date.split('+')[0]
+            if isinstance(publication_date, str) and 'T' in publication_date:
+                publication_date = publication_date.split('T')[0]
+            form_type = tender.get('form-type', '')
+
+            buyer_country_list = tender.get('organisation-country-buyer', [])
+            buyer_country = buyer_country_list[0] if isinstance(buyer_country_list, list) and buyer_country_list else ''
+            performance_country_list = tender.get('place-of-performance-country-lot', [])
+            performance_country = performance_country_list[0] if isinstance(performance_country_list, list) and performance_country_list else ''
+
+            deadline_list = tender.get('deadline-receipt-tender-date-lot', [])
+            deadline = ''
+            if isinstance(deadline_list, list) and deadline_list:
+                deadline = deadline_list[0]
+            if isinstance(deadline, str) and '+' in deadline:
+                deadline = deadline.split('+')[0]
+            if isinstance(deadline, str) and 'T' in deadline:
+                deadline = deadline.split('T')[0]
+
+            description_lot = get_multilingual_value(tender.get('description-lot', {}))
+            description_proc = get_multilingual_value(tender.get('description-proc', {}))
+            description = description_lot or description_proc or ''
+
+            value_list = tender.get('BT-27-Lot', [])
+            estimated_value = None
+            if isinstance(value_list, list) and value_list:
+                parsed = [v for v in (_to_float(item) for item in value_list) if v is not None]
+                if parsed:
+                    estimated_value = max(parsed)
+
+            currency_list = tender.get('BT-27-Lot-Currency', [])
+            currency = ''
+            if isinstance(currency_list, list) and currency_list:
+                cur0 = currency_list[0]
+                if isinstance(cur0, dict):
+                    currency = cur0.get('value') or next(iter(cur0.values()), '')
+                else:
+                    currency = cur0
+
+            links = tender.get('links', {})
+            html_url = ''
+            pdf_url = ''
+            if isinstance(links, dict):
+                html_links = links.get('html', {})
+                if isinstance(html_links, dict):
+                    for lang in ['ENG', 'DEU', 'FRA', 'SPA', 'ITA', 'POL', 'RUS']:
+                        if lang in html_links:
+                            html_url = html_links[lang]
+                            break
+                    if not html_url and html_links:
+                        html_url = list(html_links.values())[0]
+                pdf_links = links.get('pdf', {})
+                if isinstance(pdf_links, dict):
+                    for lang in ['ENG', 'DEU', 'FRA', 'SPA', 'ITA', 'POL', 'RUS']:
+                        if lang in pdf_links:
+                            pdf_url = pdf_links[lang]
+                            break
+                    if not pdf_url and pdf_links:
+                        pdf_url = list(pdf_links.values())[0]
+
+            tenders.append({
+                'notice_id': notice_id,
+                'title': title,
+                'buyer_name': buyer_name,
+                'buyer_country': buyer_country,
+                'performance_country': performance_country,
+                'publication_date': publication_date,
+                'deadline': deadline,
+                'description': description,
+                'estimated_value': estimated_value,
+                'currency': currency,
+                'form_type': form_type,
+                'html_url': html_url,
+                'pdf_url': pdf_url,
+                'url': html_url
+            })
+
+        return tenders
 
     except Exception as e:
         logger.error(f"Error searching tenders: {e}")

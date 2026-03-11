@@ -20,6 +20,8 @@ class User(Base):
     hashed_password = Column(String, nullable=False)
     is_active = Column(Boolean, default=True)
     is_admin = Column(Boolean, default=False)
+    trial_unlocked = Column(Boolean, default=False)
+    preferred_language = Column(String, default="en")
     company_name = Column(String, nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
 
@@ -67,6 +69,11 @@ class Subscription(Base):
     notify_email = Column(Boolean, default=True)
     notify_telegram = Column(Boolean, default=False)
     telegram_chat_id = Column(String, nullable=True)
+    notification_email = Column(String, nullable=True)  # override recipient email
+    telegram_username = Column(String, nullable=True)   # @username
+    delivery_time = Column(String, nullable=True)       # HH:MM (24h)
+    delivery_timezone = Column(String, nullable=True)   # IANA tz, e.g., Europe/Berlin
+    last_digest_date = Column(String, nullable=True)    # YYYY-MM-DD
 
     # Relationships
     user = relationship("User", back_populates="subscriptions")
@@ -87,3 +94,31 @@ class NotificationLog(Base):
 
     # Relationships
     subscription = relationship("Subscription", back_populates="notifications")
+
+
+class TelegramSettings(Base):
+    """Telegram bot settings model"""
+    __tablename__ = "telegram_settings"
+
+    id = Column(Integer, primary_key=True, index=True)
+    bot_username = Column(String, nullable=False)  # e.g., my_bot
+    bot_token = Column(String, nullable=False)     # Bot API token
+    is_active = Column(Boolean, default=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+
+class UserPreferences(Base):
+    """Per-user delivery preferences (apply to all subscriptions by default)"""
+    __tablename__ = "user_preferences"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"), unique=True, nullable=False)
+    notify_email = Column(Boolean, default=True)
+    notification_email = Column(String, nullable=True)
+    notify_telegram = Column(Boolean, default=False)
+    telegram_username = Column(String, nullable=True)
+    delivery_time = Column(String, nullable=True)        # HH:MM (24h)
+    delivery_timezone = Column(String, nullable=True)    # IANA tz
+    attach_excel_email = Column(Boolean, default=True)
+    attach_pdf_email = Column(Boolean, default=True)

@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="ru" id="html-root">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title data-i18n="settings.title">Мои настройки - TED Мониторинг</title>
+  <link rel="icon" type="image/png" href="https://cdn-icons-png.flaticon.com/512/5372/5372768.png">
+  <link rel="stylesheet" href="/static/css/style.css?v=4">
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+        <div></div>
+        <div style="display:flex; gap:10px; align-items:center;">
+          <select id="language-selector" onchange="changeLanguage(this.value)" style="padding: 8px 15px; border-radius: 20px; border: 2px solid rgba(255,255,255,0.3); background: rgba(255,255,255,0.2); color: white; font-weight: 600; cursor: pointer; backdrop-filter: blur(10px);">
+            <option value="en">English</option>
+            <option value="ru">Русский</option>
+          </select>
+          <a href="/settings" class="nav-link" data-i18n="nav.settings">Мои настройки</a>
+          <button class="btn-logout" onclick="logout()" data-i18n="auth.logout">Выход</button>
+        </div>
+      </div>
+      <h1 data-i18n="settings.title">Мои настройки</h1>
+      <p class="subtitle" data-i18n="settings.subtitle">Настройте получение рассылок и файлов</p>
+      <nav class="main-nav" id="main-nav">
+        <a href="/" class="nav-link" data-i18n="nav.search">Поиск</a>
+        <a href="/subscriptions" class="nav-link" data-i18n="nav.subscriptions">Мои подписки</a>
+        <a href="/settings" class="nav-link active" data-i18n="nav.settings">Мои настройки</a>
+        <a href="/admin" class="nav-link" id="admin-nav-link" style="display:none;" data-i18n="nav.admin">Админ</a>
+      </nav>
+    </header>
+
+    <div id="auth-section">
+      <div class="auth-tabs"><button class="tab-btn active" onclick="showTab('login', event)" data-i18n="auth.login">Вход</button></div>
+      <div id="login-form" class="auth-form">
+        <h2 data-i18n="auth.login">Вход</h2>
+        <input type="text" id="login-username" data-i18n-placeholder="auth.username" placeholder="Имя пользователя" required>
+        <input type="password" id="login-password" data-i18n-placeholder="auth.password" placeholder="Пароль" required>
+        <button onclick="login()" data-i18n="auth.button.login">Войти</button>
+        <div id="login-error" class="error"></div>
+      </div>
+    </div>
+
+    <div id="app-section" style="display:none;">
+      <div class="dashboard">
+        <div class="section">
+          <h2 style="margin:0 0 10px 0;" data-i18n="settings.delivery.title">Доставка рассылок</h2>
+          <div class="form-row">
+            <div class="form-group">
+              <label><input type="checkbox" id="pref-notify-email" checked> <span data-i18n="settings.email.enabled">Отправлять на Email</span></label>
+              <input type="email" id="pref-email" placeholder="user@example.com">
+              <small data-i18n="settings.email.help">Если пусто — используем email аккаунта</small>
+            </div>
+            <div class="form-group">
+              <label><input type="checkbox" id="pref-notify-telegram"> <span data-i18n="settings.telegram.enabled">Отправлять в Telegram</span></label>
+              <input type="text" id="pref-telegram" placeholder="@username или chat_id">
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label data-i18n="settings.time">Время (HH:MM)</label>
+              <input type="text" id="pref-time" placeholder="09:00">
+            </div>
+            <div class="form-group">
+              <label data-i18n="settings.timezone">Часовой пояс</label>
+              <input type="text" id="pref-tz" placeholder="Europe/Berlin">
+              <small id="pref-tz-hint"></small>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label><input type="checkbox" id="pref-attach-excel" checked> <span>Attach Excel to Email</span></label>
+            </div>
+            <div class="form-group">
+              <label><input type="checkbox" id="pref-attach-pdf" checked> <span>Attach PDF to Email</span></label>
+            </div>
+          </div>
+          <div class="form-actions">
+            <button class="btn-primary" onclick="saveUserSettings()" data-i18n="common.save">Сохранить</button>
+          </div>
+          <div id="settings-status" style="margin-top:10px;"></div>
+        </div>
+      </div>
+    </div>
+
+    <footer>
+      <p data-i18n="footer.text">TED Мониторинг Тендеров | Мониторинг европейских тендеров 24/7</p>
+    </footer>
+  </div>
+
+  <script src="/static/js/translations.js?v=9"></script>
+  <script src="/static/js/app.js?v=38"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      const token = localStorage.getItem('authToken');
+      document.getElementById('pref-tz-hint').textContent = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+      if (token) {
+        document.getElementById('auth-section').style.display = 'none';
+        document.getElementById('app-section').style.display = 'block';
+        document.getElementById('main-nav').style.display = 'flex';
+        checkAdminStatus();
+        loadUserSettings();
+      }
+    });
+  </script>
+</body>
+</html>

@@ -5,7 +5,7 @@ Authentication API endpoints
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.orm import Session
-from datetime import timedelta
+from datetime import timedelta, datetime
 
 from ..database import get_db
 from ..models import User
@@ -19,6 +19,18 @@ from ..auth import (
 )
 
 router = APIRouter(prefix="/api/auth", tags=["Authentication"])
+SUPPORT_EMAIL = "office@eutends.com"
+
+
+def _lang(user: User) -> str:
+    lang = (getattr(user, "preferred_language", None) or "en").lower()
+    return "ru" if lang.startswith("ru") else "en"
+
+
+def _trial_error_message(user: User) -> str:
+    if _lang(user) == "ru":
+        return f"Пробный период 3 дня завершён. Доступ временно заблокирован. Напишите в поддержку: {SUPPORT_EMAIL}"
+    return f"Your 3-day trial has expired. Access is temporarily blocked. Contact support: {SUPPORT_EMAIL}"
 
 
 @router.post("/register", response_model=UserResponse, status_code=status.HTTP_201_CREATED)
@@ -43,7 +55,9 @@ def register(user: UserCreate, db: Session = Depends(get_db)):
         username=user.username,
         hashed_password=get_password_hash(user.password),
         company_name=user.company_name,
-        is_admin=False  # Regular users cannot self-register as admin
+        is_admin=False,
+        trial_unlocked=False,
+        preferred_language=("ru" if (user.preferred_language or "en").lower().startswith("ru") else "en")
     )
     db.add(db_user)
     db.commit()
@@ -67,7 +81,25 @@ def login(form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depend
     if not user.is_active:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Inactive user"
+            detail=_trial_error_message(user) if not user.is_admin and not user.trial_unlocked else ("Inactive user" if _lang(user) == "en" else "Пользователь деактивирован")
+        )
+
+    trial_days = 3
+    if not user.is_admin and not user.trial_unlocked and user.created_at:
+        trial_end = user.created_at + timedelta(days=trial_days)
+        if datetime.utcnow() > trial_end:
+            user.is_active = False
+            db.add(user)
+            db.commit()
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=_trial_error_message(user)
+            )
+
+    if not user.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Inactive user" if _lang(user) == "en" else "Пользователь деактивирован"
         )
 
     access_token_expires = timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)

@@ -1,167 +1,94 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="ru" id="html-root">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Мои подписки - TED Мониторинг</title>
-    <link rel="stylesheet" href="/static/css/style.css">
+    <title data-i18n="nav.subscriptions">Мои подписки - TED Мониторинг</title>
+    <link rel="icon" type="image/png" href="https://cdn-icons-png.flaticon.com/512/5372/5372768.png">
+    <link rel="stylesheet" href="/static/css/style.css?v=4">
 </head>
 <body>
     <div class="container">
         <header>
-            <h1>🇪🇺 TED Мониторинг Тендеров</h1>
-            <p class="subtitle">Мониторинг европейских тендеров с настраиваемыми фильтрами</p>
+            <div style="display: flex; justify-content: flex-end; margin-bottom: 15px;">
+                <select id="language-selector" onchange="changeLanguage(this.value)" style="padding: 8px 15px; border-radius: 20px; border: 2px solid rgba(255,255,255,0.3); background: rgba(255,255,255,0.2); color: white; font-weight: 600; cursor: pointer; backdrop-filter: blur(10px);">
+                    <option value="en">English</option>
+                    <option value="ru">Русский</option>
+                </select>
+            </div>
+
+            <h1 data-i18n="app.title">TED Мониторинг Тендеров</h1>
+            <p class="subtitle" data-i18n="app.subtitle">Мониторинг европейских тендеров с настраиваемыми фильтрами</p>
 
             <!-- Navigation Menu -->
             <nav class="main-nav" id="main-nav" style="display:none;">
-                <a href="/" class="nav-link">🔍 Поиск</a>
-                <a href="/subscriptions" class="nav-link active">📋 Мои подписки</a>
-                <a href="/admin" class="nav-link" id="admin-nav-link" style="display:none;">👑 Админ</a>
+                <a href="/" class="nav-link" data-i18n="nav.search">Поиск</a>
+                <a href="/subscriptions" class="nav-link active" data-i18n="nav.subscriptions">Мои подписки</a>
+                <a href="/admin" class="nav-link" id="admin-nav-link" style="display:none;" data-i18n="nav.admin">Админ</a>
             </nav>
         </header>
 
         <div id="auth-section">
             <div class="auth-tabs">
-                <button class="tab-btn active" onclick="showTab('login', event)">Вход</button>
-                <button class="tab-btn" onclick="showTab('register', event)">Регистрация</button>
+                <button class="tab-btn active" onclick="showTab('login', event)" data-i18n="auth.login">Вход</button>
+                <button class="tab-btn" onclick="showTab('register', event)" data-i18n="auth.register">Регистрация</button>
             </div>
 
             <div id="login-form" class="auth-form">
-                <h2>Вход</h2>
-                <input type="text" id="login-username" placeholder="Имя пользователя" required>
-                <input type="password" id="login-password" placeholder="Пароль" required>
-                <button onclick="login()">Войти</button>
+                <h2 data-i18n="auth.login">Вход</h2>
+                <input type="text" id="login-username" data-i18n-placeholder="auth.username" placeholder="Имя пользователя" required>
+                <input type="password" id="login-password" data-i18n-placeholder="auth.password" placeholder="Пароль" required>
+                <button onclick="login()" data-i18n="auth.button.login">Войти</button>
                 <div id="login-error" class="error"></div>
             </div>
 
             <div id="register-form" class="auth-form" style="display:none;">
-                <h2>Регистрация</h2>
-                <input type="email" id="register-email" placeholder="Email" required>
-                <input type="text" id="register-username" placeholder="Имя пользователя" required>
-                <input type="password" id="register-password" placeholder="Пароль (мин. 6 символов)" required>
-                <button onclick="register()">Зарегистрироваться</button>
+                <h2 data-i18n="auth.register">Регистрация</h2>
+                <input type="email" id="register-email" data-i18n-placeholder="auth.email" placeholder="Email" required>
+                <input type="text" id="register-username" data-i18n-placeholder="auth.username" placeholder="Имя пользователя" required>
+                <input type="password" id="register-password" data-i18n-placeholder="auth.password.min" placeholder="Пароль (мин. 6 символов)" required>
+                <button onclick="register()" data-i18n="auth.button.register">Зарегистрироваться</button>
                 <div id="register-error" class="error"></div>
             </div>
         </div>
 
         <div id="app-section" style="display:none;">
-            <div class="user-info">
+            <div class="user-info" style="display:none;">
                 <span id="user-email"></span>
-                <button onclick="logout()">Выход</button>
             </div>
 
             <div class="dashboard">
                 <div id="subscriptions-section" class="section">
                     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
-                        <h2 style="margin: 0;">Ваши подписки</h2>
-                        <button class="btn-primary" onclick="showAddSubscription()">+ Добавить новую подписку</button>
+                        <h2 style="margin: 0;" data-i18n="subscriptions.title">Ваши подписки</h2>
                     </div>
                     <div id="subscriptions-list"></div>
-                </div>
-
-                <div id="add-subscription-section" class="section" style="display:none;">
-                    <h2>Создать новую подписку</h2>
-                    <form id="subscription-form" onsubmit="createSubscription(event)">
-                        <div class="form-group">
-                            <label>Название подписки *</label>
-                            <input type="text" id="sub-name" required placeholder="например, IT проекты в Германии">
-                        </div>
-
-                        <div class="form-group">
-                            <label>Страны (3-буквенные ISO коды)</label>
-                            <input type="text" id="sub-countries" placeholder="DEU, FRA, ITA (через запятую)">
-                            <small>Примеры: DEU (Германия), FRA (Франция), ITA (Италия)</small>
-                        </div>
-
-                        <div class="form-group">
-                            <label>CPV коды</label>
-                            <input type="text" id="sub-cpv" placeholder="48000000, 72000000 (через запятую)">
-                            <small>48000000 (ПО), 72000000 (IT услуги)</small>
-                        </div>
-
-                        <div class="form-group">
-                            <label>Ключевые слова (включить)</label>
-                            <input type="text" id="sub-keywords" placeholder="software, cloud, development">
-                        </div>
-
-                        <div class="form-group">
-                            <label>Исключить ключевые слова</label>
-                            <input type="text" id="sub-exclude-keywords" placeholder="maintenance, support">
-                        </div>
-
-                        <div class="form-row">
-                            <div class="form-group">
-                                <label>Минимальная стоимость (EUR)</label>
-                                <input type="number" id="sub-min-value" placeholder="0">
-                            </div>
-                            <div class="form-group">
-                                <label>Максимальная стоимость (EUR)</label>
-                                <input type="number" id="sub-max-value" placeholder="Без ограничений">
-                            </div>
-                        </div>
-
-                        <div class="form-row">
-                            <div class="form-group">
-                                <label>Дата публикации от</label>
-                                <input type="date" id="sub-date-from">
-                            </div>
-                            <div class="form-group">
-                                <label>Дата публикации до</label>
-                                <input type="date" id="sub-date-to">
-                            </div>
-                        </div>
-
-                        <div class="form-group">
-                            <label>
-                                <input type="checkbox" id="sub-notify-email" checked>
-                                Email уведомления
-                            </label>
-                        </div>
-
-                        <div class="form-group">
-                            <label>
-                                <input type="checkbox" id="sub-notify-telegram">
-                                Telegram уведомления
-                            </label>
-                        </div>
-
-                        <div class="form-group" id="telegram-chat-group" style="display:none;">
-                            <label>Telegram Chat ID</label>
-                            <input type="text" id="sub-telegram-chat" placeholder="123456789">
-                        </div>
-
-                        <div class="form-actions">
-                            <button type="submit" class="btn-primary">Создать подписку</button>
-                            <button type="button" class="btn-secondary" onclick="hideAddSubscription()">Отмена</button>
-                        </div>
-                    </form>
                 </div>
             </div>
         </div>
 
         <footer>
-            <p>TED Мониторинг Тендеров | Мониторинг европейских тендеров 24/7</p>
+            <p data-i18n="footer.text">TED Мониторинг Тендеров | Мониторинг европейских тендеров 24/7</p>
         </footer>
     </div>
 
-    <script src="/static/js/app.js?v=14"></script>
+    <script src="/static/js/translations.js?v=9"></script>
+    <script src="/static/js/app.js?v=38"></script>
     <script>
-        // Auto-load subscriptions on page load for authenticated users
         document.addEventListener('DOMContentLoaded', function() {
-            const token = localStorage.getItem('authToken');
+            const token = localStorage.getItem('token');
             if (token) {
                 document.getElementById('auth-section').style.display = 'none';
                 document.getElementById('app-section').style.display = 'block';
                 document.getElementById('main-nav').style.display = 'flex';
-
-                // Load user info
-                fetchUserInfo();
-
-                // Load subscriptions
-                loadSubscriptions();
-
-                // Show admin nav if admin
-                checkAdminStatus();
+                if (typeof loadApp === 'function') {
+                    loadApp();
+                } else if (typeof loadSubscriptions === 'function') {
+                    loadSubscriptions();
+                }
+            } else {
+                document.getElementById('auth-section').style.display = 'block';
+                document.getElementById('app-section').style.display = 'none';
             }
         });
     </script>

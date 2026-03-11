@@ -12,6 +12,7 @@ class UserCreate(BaseModel):
     username: str = Field(..., min_length=3, max_length=50)
     password: str = Field(..., min_length=6)
     company_name: Optional[str] = None
+    preferred_language: Optional[str] = "en"
 
 
 class UserLogin(BaseModel):
@@ -25,6 +26,8 @@ class UserResponse(BaseModel):
     username: str
     is_active: bool
     is_admin: bool
+    trial_unlocked: bool
+    preferred_language: Optional[str]
     company_name: Optional[str]
     created_at: datetime
 
@@ -50,6 +53,10 @@ class SubscriptionCreate(BaseModel):
     notify_email: bool = True
     notify_telegram: bool = False
     telegram_chat_id: Optional[str] = None
+    notification_email: Optional[EmailStr] = None
+    telegram_username: Optional[str] = None
+    delivery_time: Optional[str] = None        # HH:MM
+    delivery_timezone: Optional[str] = None    # IANA tz
 
 
 class SubscriptionUpdate(BaseModel):
@@ -66,6 +73,10 @@ class SubscriptionUpdate(BaseModel):
     notify_email: Optional[bool] = None
     notify_telegram: Optional[bool] = None
     telegram_chat_id: Optional[str] = None
+    notification_email: Optional[EmailStr] = None
+    telegram_username: Optional[str] = None
+    delivery_time: Optional[str] = None
+    delivery_timezone: Optional[str] = None
 
 
 class SubscriptionResponse(BaseModel):
@@ -85,6 +96,10 @@ class SubscriptionResponse(BaseModel):
     notify_email: bool
     notify_telegram: bool
     telegram_chat_id: Optional[str]
+    notification_email: Optional[str]
+    telegram_username: Optional[str]
+    delivery_time: Optional[str]
+    delivery_timezone: Optional[str]
 
     class Config:
         from_attributes = True
