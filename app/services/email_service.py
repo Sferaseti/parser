@@ -109,8 +109,10 @@ def _build_filter_rows(subscription_name: str, filter_info: Optional[Dict[str, A
     if date_from or date_to:
         date_range = f"{date_from or '...'} → {date_to or '...'}"
     schedule = f"{_format_filter_value(data.get('delivery_time'))} ({_format_filter_value(data.get('delivery_timezone'))})"
+    selection_date = _format_filter_value(data.get("selection_date"))
     return [
         ("Filter name", _format_filter_value(subscription_name)),
+        ("Selection date", selection_date),
         ("Found tenders", str(tenders_count)),
         ("Countries", _format_filter_value(data.get("countries"))),
         ("CPV codes", _format_filter_value(data.get("cpv_codes"))),
@@ -410,8 +412,8 @@ async def send_notification_email(
         content_part.attach(MIMEText(body, 'html', 'utf-8'))
         message.attach(content_part)
 
-        # Attach Excel if requested
-        if attach_pdf and tenders:
+        # Attach Excel if requested (send even with 0 tenders — file will have headers)
+        if attach_pdf:
             excel_content = generate_tender_excel(tenders, subscription_name)
             excel_attachment = MIMEApplication(
                 excel_content,
